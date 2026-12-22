@@ -1,10 +1,10 @@
-import { ExternalLink, History, Plus, RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, History, Plus, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import * as dns from '../lib/dns.ts';
-import { describe, dismissNote, type LoadedZone, loadZone, setMode, useStore, type Zone } from '../lib/store.ts';
+import { describe, dismissNote, type LoadedZone, loadZone, setMode, setSort, useStore, type Zone } from '../lib/store.ts';
 import { Choice } from './Choice.tsx';
 import { Notice } from './Notice.tsx';
 import { RecordRow, ROW_GRID } from './RecordRow.tsx';
@@ -60,15 +60,50 @@ function Title({ domain }: { domain: string }) {
 	);
 }
 
+const COLUMNS: [dns.SortKey, string][] = [
+	['type', 'Type'],
+	['host', 'Host'],
+	['value', 'Value'],
+	['ttl', 'TTL'],
+];
+
+/** Click one to sort by it, and again to reverse. On a narrow screen there are no columns, so they're a row of sort buttons. */
+function ColumnTitles() {
+	const { sort } = useStore();
+	const Arrow = sort.desc ? ArrowDown : ArrowUp;
+	return (
+		<div className={cn('flex items-center gap-x-1 border-b px-3.5 py-0.5 text-[13px] text-muted-foreground wide:grid', ROW_GRID)}>
+			<span className="wide:invisible wide:w-0">Sort</span>
+			{COLUMNS.map(([by, title]) => {
+				const active = sort.by === by;
+				return (
+					<Button
+						key={by}
+						variant="ghost"
+						size="xs"
+						className={cn('h-7 justify-self-start px-2 text-[13px] font-normal has-[>svg]:px-2', active && 'text-foreground')}
+						aria-label={active ? `${title}, sorted ${sort.desc ? 'descending' : 'ascending'}` : `Sort by ${title}`}
+						title={active ? 'Reverse the order' : `Sort by ${title}`}
+						onClick={() => setSort({ by, desc: active && !sort.desc })}
+					>
+						{title}
+						{active && <Arrow />}
+					</Button>
+				);
+			})}
+		</div>
+	);
+}
+
 function Records({ domain, zone, newRow, onAdd, onHistory }: { domain: string; zone: LoadedZone } & Props) {
-	const { config } = useStore();
+	const { config, sort } = useStore();
 	const [filter, setFilter] = useState('');
 	const { rows, mode, base } = zone;
 	const busy = Boolean(zone.busy);
 	const note = zone.error ? { kind: 'bad' as const, text: errorText(zone.error, config.ip) } : zone.note;
 
 	const q = filter.trim().toLowerCase();
-	const checked = rows.map((row) => ({ row, check: dns.checkRow(row, rows, mode) }));
+	const checked = dns.sortRows(rows, sort).map((row) => ({ row, check: dns.checkRow(row, rows, mode) }));
 	const shown = checked.filter(({ row }) => !q || dns.rowStatus(row) !== 'same' || describe(row.rec).toLowerCase().includes(q));
 	const needs = checked.flatMap(({ check }) => check.needsMode ?? []);
 	const need = needs.includes('MX') ? 'MX' : needs[0];
@@ -151,14 +186,7 @@ function Records({ domain, zone, newRow, onAdd, onHistory }: { domain: string; z
 				</Notice>
 			)}
 
-			<div aria-hidden="true" className={cn('hidden border-b py-1.5 text-[13px] text-muted-foreground wide:grid', ROW_GRID)}>
-				<span />
-				{['Type', 'Host', 'Value', 'TTL'].map((title) => (
-					<span key={title} className="px-2">
-						{title}
-					</span>
-				))}
-			</div>
+			<ColumnTitles />
 			<ul aria-label="Records">
 				{shown.map(({ row, check }) => (
 					<RecordRow

@@ -26,6 +26,7 @@ type State = {
 	domains: Domain[];
 	current: string;
 	zones: Record<string, Zone>;
+	sort: dns.Sort;
 };
 
 let state: State = {
@@ -34,6 +35,7 @@ let state: State = {
 	domains: [],
 	current: '',
 	zones: {},
+	sort: { by: 'host', desc: false },
 };
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => {
@@ -149,6 +151,7 @@ export function addRecord(domain: string) {
 }
 
 export const setMode = (domain: string, mode: string) => patchZone(domain, () => ({ mode }));
+export const setSort = (sort: dns.Sort) => set({ sort });
 export const dismissNote = (domain: string) => patchZone(domain, () => ({ note: undefined, error: undefined }));
 export const discard = (domain: string) =>
 	patchZone(domain, (z) => ({ rows: dns.rowsFrom(z.base.records), mode: z.base.mode, note: undefined }));

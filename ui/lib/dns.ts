@@ -228,6 +228,24 @@ const hostOrder = (h: string) => (h === '@' ? '0' : h.startsWith('*') ? `1${h}` 
 export const sortRecords = (records: Rec[]) =>
 	[...records].sort((a, b) => hostOrder(a.host).localeCompare(hostOrder(b.host)) || a.type.localeCompare(b.type) || a.pref - b.pref);
 
+export type SortKey = 'type' | 'host' | 'value' | 'ttl';
+export type Sort = { by: SortKey; desc: boolean };
+
+const natural = new Intl.Collator('en', { numeric: true }); // 10.0.0.2 before 10.0.0.10
+const SORTS: Record<SortKey, (a: Rec, b: Rec) => number> = {
+	type: (a, b) => natural.compare(typeLabel(a.type), typeLabel(b.type)),
+	host: (a, b) => hostOrder(a.host).localeCompare(hostOrder(b.host)),
+	value: (a, b) => natural.compare(a.value, b.value),
+	ttl: (a, b) => (a.ttl === AUTO_TTL ? 0 : a.ttl) - (b.ttl === AUTO_TTL ? 0 : b.ttl), // Automatic first, as in the menu
+};
+
+/** Orders rows by their saved values, so a row doesn't move while it's edited. New rows stay on top. */
+export function sortRows(rows: Row[], { by, desc }: Sort) {
+	const saved = new Map(rows.flatMap((row) => (row.orig ? [[row.orig, row] as const] : [])));
+	const sorted = sortRecords([...saved.keys()]).sort((a, b) => SORTS[by](a, b) * (desc ? -1 : 1));
+	return [...rows.filter((row) => !row.orig), ...sorted.flatMap((rec) => saved.get(rec) ?? [])];
+}
+
 export const rowsFrom = (records: Rec[]) => sortRecords(records).map((r) => makeRow(r, r));
 
 // Carries unsaved edits over to a newer copy of the zone.

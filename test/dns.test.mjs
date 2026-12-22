@@ -129,3 +129,23 @@ test('finds the setting names in TXT and CAA values', () => {
 	for (const plain of ['', 'just some words; and more', 'c29tZSB0ZXh0==', 'a mx all']) assert.deepEqual(names('TXT', plain), []);
 	assert.deepEqual(names('CNAME', 'v=spf1 all'), []);
 });
+
+test('sorts rows by their saved values, with new rows on top', () => {
+	const rows = dns.rowsFrom([
+		rec('A', 'b', '10.0.0.10', { ttl: 300 }),
+		rec('TXT', '@', 'hello'),
+		rec('A', 'a', '10.0.0.2', { ttl: 60 }),
+		rec('URL301', '*', 'https://example.net/'),
+	]);
+	const order = (by, desc = false, from = rows) => dns.sortRows(from, { by, desc }).map((r) => r.rec.host);
+	assert.deepEqual(order('host'), ['@', '*', 'a', 'b']);
+	assert.deepEqual(order('host', true), ['b', 'a', '*', '@']);
+	assert.deepEqual(order('type'), ['a', 'b', '*', '@']);
+	assert.deepEqual(order('type', true), ['@', '*', 'a', 'b']); // ties keep the usual order
+	assert.deepEqual(order('value'), ['a', 'b', '@', '*']);
+	assert.deepEqual(order('ttl'), ['@', '*', 'a', 'b']);
+
+	const edited = rows.map((r) => (r.rec.host === 'a' ? { ...r, rec: { ...r.rec, value: '99.0.0.1' } } : r));
+	const fresh = dns.makeRow(rec('A', 'new', '50.0.0.1'));
+	assert.deepEqual(order('value', false, [...edited, fresh]), ['new', 'a', 'b', '@', '*']);
+});

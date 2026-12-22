@@ -48,6 +48,7 @@ test/
 - Logic that can be tested without a DOM goes in `dns.ts`.
 - `components/ui` is shadcn's code (`components.json`), left in its own formatting. `select.tsx` has one local change: it passes the nonce.
 - The page's CSP allows only same-origin scripts and styles, so no CDNs. Radix adds a few `<style>` tags, which carry a nonce that changes on every load (`lib/nonce.ts`).
+- Rows are sorted when drawn (`sortRows`), by their saved values, so a row never moves while it's edited. New rows stay on top.
 - Use `Choice` for a select. It renders its items only while open, because a zone can have hundreds of them.
 - In the page, green means added, amber edited and red removed (or about to be). The logo's orange is the accent, for the main action, the focus ring, the selected domain and the bar for unsaved changes; keep it off the record rows. Record types are coloured by family (`TYPE_INK`), in hues none of those use. The setting names inside TXT and CAA values take their type's colour: `valueParts` finds them, and `RecordRow` lays a coloured copy over the text box, which must keep the same font, padding and wrapping. Everything else is neutral.
 - Check UI changes in light and dark. `ui/theme.js` sets the theme before the first paint, and `lib/theme.ts` handles the toggle.
