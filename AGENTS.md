@@ -21,11 +21,12 @@ Never test a write against a real domain. `src/mock.mjs` is what `--demo` and th
 
 ```
 src/
-  cli.mjs           arg parsing, commands (login, logout), opening the browser
+  cli.mjs           arg parsing, commands (login, logout, upgrade, version), opening the browser
   config.mjs        the settings file (~/.config/namedrop/.env) and the keychain (Bun.secrets)
   login.mjs         asking for the username and key in the terminal, and checking them
   server.mjs        static files, /config, and /api: the token, the proxy and its allow-list
   namecheap.mjs     the connection to Namecheap, and this machine's public IP
+  upgrade.mjs       reinstall at the latest commit; the version and commit
   mock.mjs          in-memory Namecheap for --demo and tests
   public/dns.js     zone logic with no DOM: validate, diff, rebase, encode
   public/app.js     the page
@@ -40,6 +41,7 @@ test/
 - The page's CSP allows only same-origin scripts and styles: no inline `style` attributes, no CDNs.
 - In the page, colour means something: green added, amber edited, red removed. Everything else is monochrome.
 - Settings never live in the package folder, which every update replaces.
+- `bun add -g github:adraffy/namedrop` keeps the commit in bun's lockfile, so `namedrop upgrade` installs `#<commit>`. To test it, install one commit into a temp `BUN_INSTALL`, push another, and upgrade.
 
 ## Namecheap's API
 

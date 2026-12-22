@@ -19,11 +19,13 @@ A better editor for Namecheap DNS records. Run one command, and edit any of your
 ```sh
 bun add -g github:adraffy/namedrop     # install
 namedrop                               # launch
+namedrop upgrade                       # update to the latest commit on main
+namedrop version                       # show which version (and commit) you're running
 namedrop logout                        # forget your API key, before uninstalling
 bun remove -g @adraffy/namedrop        # uninstall
 ```
 
-To update, remove it and install it again. Running the install command alone keeps the version you have. Your settings aren't touched.
+Update with `namedrop upgrade`. Running the install command again keeps the version you have.
 
 If `namedrop` isn't found after installing, add Bun's global bin folder to your `PATH`: `export PATH="$HOME/.bun/bin:$PATH"`.
 
