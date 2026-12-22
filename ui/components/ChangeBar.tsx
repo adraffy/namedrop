@@ -15,13 +15,19 @@ export function ChangeBar({ domain, zone, onReview }: { domain: string; zone: Lo
 	return (
 		<section
 			aria-label="Unsaved changes"
-			className="sticky bottom-0 flex items-center gap-2 border-t bg-background px-3.5 py-2.5 wide:col-start-2 wide:px-6"
+			className="sticky bottom-0 flex items-center gap-2 border-t border-primary/40 bg-bar px-3.5 py-2.5 wide:col-start-2 wide:px-6"
 		>
 			<p role="status" className="flex-1">
 				{zone.busy === 'saving' ? 'Saving…' : parts.join(', ')}
 				{errors > 0 && <span className="text-removed"> · {plural(errors, 'record')} to fix or finish</span>}
 			</p>
-			<Button variant="ghost" size="sm" disabled={Boolean(zone.busy)} onClick={() => discard(domain)}>
+			<Button
+				variant="ghost"
+				size="sm"
+				className="text-removed hover:bg-removed hover:text-background dark:hover:bg-removed"
+				disabled={Boolean(zone.busy)}
+				onClick={() => discard(domain)}
+			>
 				Discard
 			</Button>
 			<Button size="sm" disabled={Boolean(zone.busy) || errors > 0} title="⌘S or Ctrl+S" onClick={onReview}>

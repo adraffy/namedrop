@@ -32,6 +32,8 @@
 	--edited-soft: oklch(0.97 0.05 95);
 	--removed: oklch(0.53 0.21 20);
 	--removed-soft: oklch(0.965 0.018 10);
+	/* the bar for unsaved changes: yellower than the accent, so it isn't taken for a removed row */
+	--bar: oklch(0.955 0.035 65);
 	/* record types, by what they point at; hues that no change colour uses */
 	--type-address: oklch(0.5 0.17 258);
 	--type-name: oklch(0.5 0.19 298);
@@ -66,6 +68,7 @@
 	--edited-soft: oklch(0.27 0.045 95);
 	--removed: oklch(0.74 0.16 15);
 	--removed-soft: oklch(0.255 0.055 12);
+	--bar: oklch(0.25 0.04 55);
 	--type-address: oklch(0.75 0.13 258);
 	--type-name: oklch(0.77 0.13 298);
 	--type-mail: oklch(0.8 0.1 195);
@@ -104,6 +107,7 @@
 	--color-edited-soft: var(--edited-soft);
 	--color-removed: var(--removed);
 	--color-removed-soft: var(--removed-soft);
+	--color-bar: var(--bar);
 	--color-type-address: var(--type-address);
 	--color-type-name: var(--type-name);
 	--color-type-mail: var(--type-mail);

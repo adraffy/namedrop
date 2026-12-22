@@ -109,9 +109,9 @@ function Records({ domain, zone, newRow, onAdd, onHistory }: { domain: string; z
 						History
 					</Button>
 					{reload}
-					<Button size="sm" disabled={busy} title="Press N" onClick={onAdd}>
+					<Button size="sm" disabled={busy} aria-label="Add record" title="Add a record (N)" onClick={onAdd}>
 						<Plus />
-						Add record
+						Add
 					</Button>
 				</div>
 			</header>
