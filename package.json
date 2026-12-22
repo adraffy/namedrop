@@ -1,0 +1,30 @@
+{
+	"name": "@adraffy/namedrop",
+	"version": "0.1.0",
+	"description": "A better editor for Namecheap DNS records",
+	"type": "module",
+	"bin": {
+		"namedrop": "src/cli.mjs"
+	},
+	"files": [
+		"src"
+	],
+	"engines": {
+		"bun": ">=1.2"
+	},
+	"scripts": {
+		"try": "bun src/cli.mjs --demo",
+		"test": "bun test",
+		"check": "biome check",
+		"fix": "biome check --write"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/adraffy/namedrop.git"
+	},
+	"homepage": "https://github.com/adraffy/namedrop",
+	"license": "MIT",
+	"devDependencies": {
+		"@biomejs/biome": "2.6.11"
+	}
+}
