@@ -93,7 +93,16 @@ test('rebases edits onto a changed zone without losing or reviving anything', ()
 	);
 });
 
-test('loads a snapshot as edits', () => {
+test('rebasing edits that are already in the zone does not add them twice', () => {
+	const rows = dns.rowsFrom([rec('A', '@', '192.0.2.1')]);
+	rows[0].rec.value = '192.0.2.2';
+	rows.unshift(added(rec('TXT', 'new', 'z')));
+	const next = dns.rebase(rows, dns.finalRecords(rows));
+	assert.equal(next.length, 2);
+	assert.deepEqual(dns.changes(next, 'MX', 'MX'), []);
+});
+
+test('turns earlier records into edits', () => {
 	const now = [rec('A', '@', '192.0.2.2'), rec('TXT', 'extra', 'x')];
 	const then = [rec('A', '@', '192.0.2.1'), rec('TXT', 'gone', 'y')];
 	const rows = dns.rowsToward(now, then);

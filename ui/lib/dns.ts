@@ -263,7 +263,7 @@ export function rebase(rows: Row[], records: Rec[]) {
 			home.rec = { ...row.rec };
 			home.deleted = row.deleted;
 			home.id = row.id;
-		} else if (status !== 'deleted') {
+		} else if (status !== 'deleted' && !next.some((r) => r.orig && sameRecord(r.orig, row.rec))) {
 			added.push({ ...row, orig: null });
 		}
 	}

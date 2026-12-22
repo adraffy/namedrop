@@ -98,7 +98,7 @@ let links;
 try {
 	links = await startServer({ port, demo, lan: values.lan });
 } catch (err) {
-	// Not the next free port: History is stored per address, so moving would hide it.
+	// Not the next free port: it's usually namedrop, already running, and the page keeps its theme per address.
 	if (err.code === 'EADDRINUSE')
 		fail(`port ${port} is in use. If that’s namedrop, use the link it printed. If not, pick another with --port.`);
 	throw err;

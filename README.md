@@ -82,14 +82,14 @@ Everything else, including your username, is in a settings file: `$NAMEDROP_CONF
 
 Namecheap's API doesn't allow calls from a web page, so `namedrop` runs a small server that serves the page and passes on four DNS commands, adding your key. It listens on `127.0.0.1` only (unless you pass `--lan`), requires the token from the link, and refuses every other command, so the page can't buy, transfer or delete a domain.
 
-Namecheap also has no way to change one record: every save replaces the whole zone. So each save re-reads the zone and stops if it changed, keeps a copy of the old records in your browser (**History**), sends every record, then reads the zone back and lists anything that differs.
+Namecheap also has no way to change one record: every save replaces the whole zone. So each save re-reads the zone and stops if it changed, sends every record, then reads the zone back and lists anything that differs. **Undo save** then brings the old records back for you to review and save.
 
 ## Limits
 
 - SRV records are shown but can't be edited. Namecheap keeps them behind a separate, undocumented call.
 - Namecheap allows 20 API requests a minute. Opening a domain uses 2 and saving uses 4.
 - If your IP address changes, whitelist the new one.
-- History is kept per browser and per address, so a LAN link has its own.
+- Undo covers the last save to each domain, until you close or reload the page.
 
 ## Development
 

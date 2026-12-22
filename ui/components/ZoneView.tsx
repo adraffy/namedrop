@@ -1,16 +1,28 @@
-import { ArrowDown, ArrowUp, ExternalLink, History, Plus, RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, Plus, RefreshCw, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import * as dns from '../lib/dns.ts';
-import { describe, dismissNote, type LoadedZone, loadZone, setMode, setSort, useStore, type Zone } from '../lib/store.ts';
+import {
+	describe,
+	dismissNote,
+	type LoadedZone,
+	loadZone,
+	type Note,
+	setMode,
+	setSort,
+	undoSave,
+	useStore,
+	type Zone,
+	zoneChanges,
+} from '../lib/store.ts';
 import { Choice } from './Choice.tsx';
 import { Notice } from './Notice.tsx';
 import { RecordRow, ROW_GRID } from './RecordRow.tsx';
 import { errorText } from './Setup.tsx';
 
-type Props = { zone?: Zone; newRow: number; onAdd: () => void; onHistory: () => void };
+type Props = { zone?: Zone; newRow: number; onAdd: () => void };
 
 export function ZoneView({ zone, ...props }: Props) {
 	const { current: domain, domains, config } = useStore();
@@ -95,12 +107,14 @@ function ColumnTitles() {
 	);
 }
 
-function Records({ domain, zone, newRow, onAdd, onHistory }: { domain: string; zone: LoadedZone } & Props) {
+function Records({ domain, zone, newRow, onAdd }: { domain: string; zone: LoadedZone } & Props) {
 	const { config, sort } = useStore();
 	const [filter, setFilter] = useState('');
 	const { rows, mode, base } = zone;
 	const busy = Boolean(zone.busy);
-	const note = zone.error ? { kind: 'bad' as const, text: errorText(zone.error, config.ip) } : zone.note;
+	const note: Note | undefined = zone.error ? { kind: 'bad', text: errorText(zone.error, config.ip) } : zone.note;
+	// Undoing replaces unsaved edits, so it waits until there are none.
+	const before = note?.before && !zoneChanges(zone).length && !dns.sameZone(base, note.before) ? note.before : undefined;
 
 	const q = filter.trim().toLowerCase();
 	const checked = dns.sortRows(rows, sort).map((row) => ({ row, check: dns.checkRow(row, rows, mode) }));
@@ -139,10 +153,6 @@ function Records({ domain, zone, newRow, onAdd, onHistory }: { domain: string; z
 						value={filter}
 						onChange={(e) => setFilter(e.target.value)}
 					/>
-					<Button variant="outline" size="sm" disabled={busy} onClick={onHistory}>
-						<History />
-						History
-					</Button>
 					{reload}
 					<Button size="sm" disabled={busy} aria-label="Add record" title="Add a record (N)" onClick={onAdd}>
 						<Plus />
@@ -156,7 +166,13 @@ function Records({ domain, zone, newRow, onAdd, onHistory }: { domain: string; z
 					tone={note.kind}
 					actions={
 						<>
-							{'reload' in note && note.reload && reload}
+							{note.sent && reload}
+							{before && (
+								<Button variant="outline" size="xs" disabled={busy} onClick={() => undoSave(domain, before)}>
+									<Undo2 />
+									Undo save
+								</Button>
+							)}
 							<Button variant="ghost" size="xs" onClick={() => dismissNote(domain)}>
 								Dismiss
 							</Button>
@@ -164,7 +180,7 @@ function Records({ domain, zone, newRow, onAdd, onHistory }: { domain: string; z
 					}
 				>
 					{note.text}
-					{'lines' in note && note.lines && (
+					{note.lines && (
 						<ul className="mt-1.5 font-mono text-[13px]">
 							{note.lines.map((line) => (
 								<li key={line}>{line}</li>

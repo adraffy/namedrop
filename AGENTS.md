@@ -33,7 +33,7 @@ src/
 ui/
   App.tsx           which screen to show, the address bar, keyboard shortcuts
   lib/dns.ts        zone logic with no DOM: validate, diff, rebase, encode
-  lib/store.ts      the page's state, and everything that changes it: load, edit, save, history
+  lib/store.ts      the page's state, and everything that changes it: load, edit, save, undo
   lib/namecheap.ts  calls through the proxy, and reading Namecheap's XML
   components/       the page's own components
   components/ui/    shadcn's components
@@ -62,7 +62,7 @@ Learned from Namecheap's [Go SDK](https://github.com/namecheap/go-namecheap-sdk)
 - **`setHosts` replaces the whole zone.** A record that isn't sent is deleted. A reply that can't be parsed must be an error, never an empty zone.
 - **MX records vanish without an error unless `EmailType` is `MX`.** MXE records need `MXE` (under `MX` they're stored but not served). Leaving `EmailType` out keeps the current mode, so it's sent only when it changes or when there are MX or MXE records.
 - **`IsSuccess="false"` can come with `Status="OK"`.** Check both.
-- **A network failure during `setHosts` is ambiguous.** The write may have landed, so never retry it automatically or say nothing was saved.
+- **A network failure during `setHosts` is ambiguous.** The write may have landed, so never retry it automatically or say nothing was saved. The next reload compares the zone with what was sent (`settle` in `store.ts`).
 - **SRV records aren't in `getHosts`.** They have their own undocumented calls, `namecheap.domains.dns.getsrvrecords` and `setsrvrecords`. namedrop only reads them, and checks they're still there after a save.
 - An automatic TTL reads back as 1799. Hostname targets gain a trailing dot. Compare with `sameRecord`, not `===`.
 - HTTP 405 means rate limited (20 requests a minute, 700 an hour, 8000 a day).

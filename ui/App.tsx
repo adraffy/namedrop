@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { ChangeBar } from './components/ChangeBar.tsx';
-import { HistoryDialog } from './components/HistoryDialog.tsx';
 import { ReviewDialog } from './components/ReviewDialog.tsx';
 import { Setup } from './components/Setup.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
@@ -25,7 +24,7 @@ function canReview() {
 
 export function App() {
 	const { screen, current, zones } = useStore();
-	const [dialog, setDialog] = useState<'' | 'review' | 'history'>('');
+	const [reviewing, setReviewing] = useState(false);
 	const [newRow, setNewRow] = useState(0);
 	const zone = zones[current];
 	const add = () => setNewRow(addRecord(getState().current));
@@ -48,7 +47,7 @@ export function App() {
 			if (document.querySelector('[role=dialog], [role=listbox]')) return;
 			if (saving) {
 				(document.activeElement as HTMLElement | null)?.blur(); // commit the field being edited
-				if (canReview()) setDialog('review');
+				if (canReview()) setReviewing(true);
 				return;
 			}
 			if (e.metaKey || e.ctrlKey || e.altKey || (e.target as Element).closest('input, textarea, [role=combobox]')) return;
@@ -77,11 +76,10 @@ export function App() {
 		<div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] wide:grid-cols-[230px_minmax(0,1fr)] wide:grid-rows-[1fr_auto]">
 			<Sidebar />
 			<main className="min-w-0 pb-10">
-				<ZoneView key={current} zone={zone} newRow={newRow} onAdd={add} onHistory={() => setDialog('history')} />
+				<ZoneView key={current} zone={zone} newRow={newRow} onAdd={add} />
 			</main>
-			{zone?.base && <ChangeBar domain={current} zone={zone} onReview={() => setDialog('review')} />}
-			{zone?.base && dialog === 'review' && <ReviewDialog domain={current} zone={zone} onClose={() => setDialog('')} />}
-			{zone?.base && dialog === 'history' && <HistoryDialog domain={current} onClose={() => setDialog('')} />}
+			{zone?.base && <ChangeBar domain={current} zone={zone} onReview={() => setReviewing(true)} />}
+			{zone?.base && reviewing && <ReviewDialog domain={current} zone={zone} onClose={() => setReviewing(false)} />}
 		</div>
 	);
 }

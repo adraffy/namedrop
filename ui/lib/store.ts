@@ -15,7 +15,15 @@ import {
 } from './namecheap.ts';
 
 export type Base = dns.Hosts & { srv: string[] | null };
-export type Note = { kind: 'good' | 'warn' | 'bad'; text: string; lines?: string[]; reload?: boolean };
+export type Note = {
+	kind: 'plain' | 'good' | 'warn' | 'bad';
+	text: string;
+	lines?: string[];
+	/** The zone before the last save, for undoing it. */
+	before?: dns.Hosts;
+	/** What was sent, when it isn't known whether it was saved. Reloading finds out. */
+	sent?: dns.Hosts;
+};
 export type LoadedZone = { base: Base; mode: string; rows: dns.Row[]; busy: '' | 'loading' | 'saving'; note?: Note; error?: ApiError };
 export type Zone = LoadedZone | { base?: undefined; busy: '' | 'loading'; error?: ApiError };
 
@@ -62,24 +70,6 @@ export function zoneChanges(zone?: Zone) {
 }
 export const hasUnsaved = () => Object.values(state.zones).some((z) => zoneChanges(z).length > 0);
 
-// ---------------------------------------------------------------- history
-
-export type Snapshot = Base & { at: number };
-const historyKey = (domain: string) => {
-	const { demo, sandbox, account } = state.config;
-	return `dns-history:${demo ? 'demo' : sandbox ? 'sandbox' : 'live'}:${account}:${domain}`;
-};
-export function readHistory(domain: string): Snapshot[] {
-	try {
-		return JSON.parse(localStorage.getItem(historyKey(domain)) ?? '[]') ?? [];
-	} catch {
-		return [];
-	}
-}
-function pushHistory(domain: string, { mode, records, srv }: Base) {
-	localStorage.setItem(historyKey(domain), JSON.stringify([{ at: Date.now(), mode, records, srv }, ...readHistory(domain)].slice(0, 30)));
-}
-
 // ---------------------------------------------------------------- starting up
 
 export async function start() {
@@ -115,7 +105,8 @@ export function openFromHash() {
 /** Loads a zone, or reloads it with any unsaved edits carried over. */
 export async function loadZone(domain: string) {
 	const old = state.zones[domain];
-	setZone(domain, old?.base ? { ...old, busy: 'loading', error: undefined, note: undefined } : { busy: 'loading' });
+	const note = old?.base && (old.note?.before || old.note?.sent) ? old.note : undefined;
+	setZone(domain, old?.base ? { ...old, busy: 'loading', error: undefined, note } : { busy: 'loading' });
 	try {
 		const [hosts, srv] = await Promise.all([fetchHosts(domain), fetchSrv(domain)]);
 		setZone(domain, {
@@ -123,11 +114,30 @@ export async function loadZone(domain: string) {
 			mode: old?.base && old.mode !== old.base.mode ? old.mode : hosts.mode,
 			rows: old?.base ? dns.rebase(old.rows, hosts.records) : dns.rowsFrom(hosts.records),
 			busy: '',
+			note,
+			...(old?.base && note?.sent && settle(old, note.sent, hosts)),
 		});
 	} catch (err) {
 		const error = toApiError(err);
-		setZone(domain, old?.base ? { ...old, busy: '', note: undefined, error } : { busy: '', error });
+		setZone(domain, old?.base ? { ...old, busy: '', note, error } : { busy: '', error });
 	}
+}
+
+/** Works out from the records whether an unconfirmed save went through. */
+function settle(old: LoadedZone, sent: dns.Hosts, now: dns.Hosts): Partial<LoadedZone> {
+	const before = old.base;
+	if (dns.sameZone(now, sent)) {
+		return {
+			mode: old.mode,
+			rows: dns.rowsToward(now.records, dns.finalRecords(old.rows)), // keeps anything edited since
+			note: { kind: 'good', text: 'The save did go through.', before },
+		};
+	}
+	return {
+		note: dns.sameZone(now, before)
+			? { kind: 'warn', text: 'The save hasn’t gone through. Your edits are still here, unsaved.' }
+			: { kind: 'warn', text: 'The records match neither what you had nor what was sent. Check them before saving again.', before },
+	};
 }
 
 export const editRecord = (domain: string, id: number, patch: Partial<dns.Rec>) =>
@@ -154,9 +164,19 @@ export const setMode = (domain: string, mode: string) => patchZone(domain, () =>
 export const setSort = (sort: dns.Sort) => set({ sort });
 export const dismissNote = (domain: string) => patchZone(domain, () => ({ note: undefined, error: undefined }));
 export const discard = (domain: string) =>
-	patchZone(domain, (z) => ({ rows: dns.rowsFrom(z.base.records), mode: z.base.mode, note: undefined }));
-export const loadSnapshot = (domain: string, snapshot: Snapshot) =>
-	patchZone(domain, (z) => ({ rows: dns.rowsToward(z.base.records, snapshot.records), mode: snapshot.mode, note: undefined }));
+	patchZone(domain, (z) => ({
+		rows: dns.rowsFrom(z.base.records),
+		mode: z.base.mode,
+		note: z.note?.before && { kind: 'plain', text: 'Edits discarded. Your last save is still in place.', before: z.note.before },
+	}));
+
+/** Brings back the records from before the last save, as unsaved edits. */
+export const undoSave = (domain: string, before: dns.Hosts) =>
+	patchZone(domain, (z) => ({
+		rows: dns.rowsToward(z.base.records, before.records),
+		mode: before.mode,
+		note: { kind: 'plain', text: 'These edits undo your last save. Review and save them to finish.', before },
+	}));
 
 // ---------------------------------------------------------------- saving
 
@@ -178,6 +198,7 @@ export async function save(domain: string) {
 /** Resolves to what to change in the zone afterwards. Throws only if nothing was sent. */
 async function write(domain: string, { base, rows, mode }: LoadedZone): Promise<Partial<LoadedZone>> {
 	const wanted = dns.finalRecords(rows);
+	const sent = { mode, records: wanted };
 	const count = dns.changes(rows, mode, base.mode).length;
 
 	// setHosts replaces the whole zone, so check nobody else changed it first.
@@ -193,7 +214,6 @@ async function write(domain: string, { base, rows, mode }: LoadedZone): Promise<
 			},
 		};
 	}
-	pushHistory(domain, base);
 
 	try {
 		await setHosts(dns.setHostsParams(domain, wanted, mode, base.mode));
@@ -202,7 +222,11 @@ async function write(domain: string, { base, rows, mode }: LoadedZone): Promise<
 		return {
 			note: definite
 				? { kind: 'bad', text: `Nothing was saved. ${message}` }
-				: { kind: 'bad', text: `Namecheap didn’t confirm the save, so it may or may not have gone through. ${message}`, reload: true },
+				: {
+						kind: 'bad',
+						text: `Namecheap didn’t confirm the save, so it may or may not have gone through. ${message} Reload to find out.`,
+						sent,
+					},
 		};
 	}
 
@@ -211,7 +235,7 @@ async function write(domain: string, { base, rows, mode }: LoadedZone): Promise<
 		[after, srv] = await Promise.all([fetchHosts(domain), fetchSrv(domain)]);
 	} catch (err) {
 		return {
-			note: { kind: 'warn', text: `Saved, but the records couldn’t be read back to check. ${toApiError(err).message}`, reload: true },
+			note: { kind: 'warn', text: `Saved, but the records couldn’t be read back to check. ${toApiError(err).message}`, sent },
 		};
 	}
 	const { missing, extra } = dns.compare(wanted, after.records);
@@ -229,7 +253,7 @@ async function write(domain: string, { base, rows, mode }: LoadedZone): Promise<
 		mode: after.mode,
 		rows: dns.rowsFrom(after.records),
 		note: lines.length
-			? { kind: 'warn', text: 'Saved, but Namecheap’s copy differs from what was sent:', lines }
-			: { kind: 'good', text: `Saved ${plural(count, 'change')} and read back to confirm.` },
+			? { kind: 'warn', text: 'Saved, but Namecheap’s copy differs from what was sent:', lines, before: base }
+			: { kind: 'good', text: `Saved ${plural(count, 'change')} and read back to confirm.`, before: base },
 	};
 }
