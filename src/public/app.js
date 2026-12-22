@@ -37,6 +37,7 @@ function h(tag, props = {}, ...kids) {
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function copyButton(text) {
+	if (!navigator.clipboard) return null; // not available over plain http on a network
 	const button = h(
 		'button',
 		{
@@ -56,6 +57,16 @@ function copyButton(text) {
 
 // ---------------------------------------------------------------- Namecheap
 
+// The link namedrop prints ends in #t=<token>. Keep it, and take it out of the address bar.
+function takeToken() {
+	const token = new URLSearchParams(location.hash.slice(1)).get('t');
+	if (!token) return false;
+	localStorage.setItem('token', token);
+	history.replaceState(null, '', location.pathname);
+	return true;
+}
+const auth = () => ({ Authorization: `Bearer ${localStorage.getItem('token') ?? ''}` });
+
 class ApiError extends Error {
 	constructor(message, { code = 0, definite = true } = {}) {
 		super(message);
@@ -70,12 +81,15 @@ async function call(command, params = {}) {
 	try {
 		res = await fetch('/api', {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
+			headers: { 'Content-Type': 'application/json', ...auth() },
 			body: JSON.stringify({ command, params }),
 		});
 		text = await res.text();
 	} catch {
 		throw new ApiError('The local server isn’t answering. Is namedrop still running?', { definite: false });
+	}
+	if (res.status === 401) {
+		throw new ApiError('namedrop was restarted, so this page’s link is out of date. Open the new link from its terminal.');
 	}
 	if (!res.ok) {
 		let message = `The local server answered with HTTP ${res.status}.`;
@@ -874,7 +888,7 @@ function renderSetup(error) {
 			'div',
 			{ class: 'setup' },
 			h('h1', {}, 'Connect your Namecheap account'),
-			h('p', { class: 'quiet' }, 'Your key stays in a file on this computer and is only ever sent to Namecheap.'),
+			h('p', { class: 'quiet' }, 'Your key stays on this computer and is only ever sent to Namecheap.'),
 			error && h('div', { class: 'note bad', role: 'alert' }, h('div', {}, errorText(error))),
 			h(
 				'ol',
@@ -897,15 +911,14 @@ function renderSetup(error) {
 					h('h2', {}, 'Whitelist this computer’s IP address'),
 					config.ip
 						? h('div', { class: 'copy' }, h('code', {}, config.ip), copyButton(config.ip))
-						: h('p', {}, 'It couldn’t be detected. Find your public IPv4 address and set NAMECHEAP_CLIENT_IP in the settings file.'),
+						: h('p', {}, 'It couldn’t be detected. Look up your public IPv4 address and whitelist that.'),
 				),
 				h(
 					'li',
 					{},
 					h('h2', {}, 'Add your username and key'),
-					h('p', {}, 'Open this file in a text editor and fill in both lines:'),
-					h('div', { class: 'copy' }, h('code', {}, config.envFile), copyButton(config.envFile)),
-					h('pre', {}, 'NAMECHEAP_API_USER=your Namecheap username\nNAMECHEAP_API_KEY=your API key'),
+					h('p', {}, 'Run this in a terminal:'),
+					h('div', { class: 'copy' }, h('code', {}, 'namedrop login'), copyButton('namedrop login')),
 				),
 			),
 			h('button', { class: 'primary', onclick: start }, 'Connect'),
@@ -933,7 +946,18 @@ async function start() {
 	main.replaceChildren(h('p', { class: 'quiet pad' }, 'Loading your domains…'));
 	side.hidden = true;
 	try {
-		state.config = await (await fetch('/config')).json();
+		const res = await fetch('/config', { headers: auth() });
+		if (res.status === 401) {
+			main.replaceChildren(
+				h(
+					'p',
+					{ class: 'pad' },
+					'Open the link namedrop printed in its terminal. It ends in #t= and a code, and changes each time namedrop starts.',
+				),
+			);
+			return;
+		}
+		state.config = await res.json();
 	} catch {
 		main.replaceChildren(h('p', { class: 'pad' }, 'The local server isn’t answering. Start namedrop again, then reload this page.'));
 		return;
@@ -952,7 +976,8 @@ async function start() {
 }
 
 addEventListener('hashchange', () => {
-	if (state.config?.ready) openFromHash();
+	if (takeToken()) location.reload();
+	else if (state.config?.ready) openFromHash();
 });
 addEventListener('beforeunload', (e) => {
 	if ([...state.zones.keys()].some(pending)) e.preventDefault();
@@ -976,4 +1001,5 @@ addEventListener('keydown', (e) => {
 	}
 });
 
+takeToken();
 start();

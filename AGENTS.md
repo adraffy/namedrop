@@ -13,7 +13,7 @@ bun test
 bun run check                  # Biome (bun run fix applies fixes)
 ```
 
-Run `bun run check` and `bun test` before calling work done, and look at UI changes in a real browser at desktop and phone widths. When running without `--demo`, set `NAMEDROP_CONFIG_DIR` to a temp folder so real keys stay out of it, and pass `--no-open --port <n>`.
+Run `bun run check` and `bun test` before calling work done, and look at UI changes in a real browser at desktop and phone widths. When running without `--demo`, set `NAMEDROP_CONFIG_DIR` to a temp folder and pass `--no-open --port <n>`. That folder also gets its own keychain entries, so the real key is never touched; `namedrop logout` with the same variable removes them.
 
 Never test a write against a real domain. `src/mock.mjs` is what `--demo` and the tests talk to.
 
@@ -21,9 +21,11 @@ Never test a write against a real domain. `src/mock.mjs` is what `--demo` and th
 
 ```
 src/
-  cli.mjs           arg parsing, opening the browser
-  config.mjs        the settings file (~/.config/namedrop/.env)
-  server.mjs        static files, /config, and /api: the proxy and its allow-list
+  cli.mjs           arg parsing, commands (login, logout), opening the browser
+  config.mjs        the settings file (~/.config/namedrop/.env) and the keychain (Bun.secrets)
+  login.mjs         asking for the username and key in the terminal, and checking them
+  server.mjs        static files, /config, and /api: the token, the proxy and its allow-list
+  namecheap.mjs     the connection to Namecheap, and this machine's public IP
   mock.mjs          in-memory Namecheap for --demo and tests
   public/dns.js     zone logic with no DOM: validate, diff, rebase, encode
   public/app.js     the page
@@ -57,6 +59,7 @@ Learned from Namecheap's [Go SDK](https://github.com/namecheap/go-namecheap-sdk)
 
 The key can also buy, transfer and delete domains, so these are load-bearing:
 
-- Listen on `127.0.0.1` only. Check `Host` (DNS rebinding) and `Origin` (other sites' pages) on every request to `/api`.
+- Listen on `127.0.0.1` only, unless `--lan` is passed. `/config` and `/api` need the token from the link, always.
+- Check `Host` on localhost (DNS rebinding), and that `Origin` matches it on every `/api` call (other sites' pages). With `--lan` the host varies, and the token is the guard.
 - Allow-list commands *and* their parameters, so the page can't override `Command`, `ApiKey` or `ClientIp`.
-- Never send the key to the browser or log parameters.
+- Never send the key to the browser, log it or the parameters, echo it in the terminal, or take it as a command-line argument (shell history).

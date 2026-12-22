@@ -2,7 +2,8 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { ensureEnvFile, tilde } from './config.mjs';
+import { loadConfig } from './config.mjs';
+import { login, logout } from './login.mjs';
 import { startServer } from './server.mjs';
 
 const HELP = `namedrop: a better editor for Namecheap DNS records
@@ -10,8 +11,11 @@ const HELP = `namedrop: a better editor for Namecheap DNS records
 usage:
   namedrop              edit your domains in the browser
   namedrop --demo       try it on a fake account, with no API key
+  namedrop login        save your Namecheap username and API key (the first launch asks too)
+  namedrop logout       forget them
 
 options:
+  --lan                 also listen on your network, and print this machine's LAN link
   --port <n>            server port (default: 5380, or 5381 for --demo)
   --open / --no-open    open the browser (default: open, unless running over SSH)
   -v, --version         show the version
@@ -37,12 +41,14 @@ function openBrowser(url) {
 	child.unref();
 }
 
-let values;
+let values, positionals;
 try {
-	({ values } = parseArgs({
+	({ values, positionals } = parseArgs({
 		allowNegative: true,
+		allowPositionals: true,
 		options: {
 			demo: { type: 'boolean' },
+			lan: { type: 'boolean' },
 			port: { type: 'string' },
 			open: { type: 'boolean' },
 			version: { type: 'boolean', short: 'v' },
@@ -62,21 +68,41 @@ if (values.version) {
 	process.exit();
 }
 
+const [command, ...extra] = positionals;
+if (extra.length || (command && command !== 'login' && command !== 'logout')) {
+	fail(`unknown command: ${positionals.join(' ')}\nrun namedrop --help for usage`);
+}
+const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY);
+if (command === 'logout') {
+	await logout();
+	process.exit();
+}
+if (command === 'login') {
+	if (!interactive) fail('namedrop login needs a terminal. Elsewhere, set NAMECHEAP_API_USER and NAMECHEAP_API_KEY.');
+	process.exit((await login()) ? 0 : 1);
+}
+
 const demo = Boolean(values.demo);
 const port = values.port === undefined ? (demo ? 5381 : 5380) : Number(values.port);
 if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port needs a number from 1 to 65535');
 
-const settings = demo ? '' : await ensureEnvFile();
-let url;
+if (!demo && interactive) {
+	const { apiUser, apiKey } = await loadConfig();
+	if (!(apiUser && apiKey) && !(await login())) process.exit(1);
+}
+
+let links;
 try {
-	url = await startServer({ port, demo });
+	links = await startServer({ port, demo, lan: values.lan });
 } catch (err) {
 	// Not the next free port: History is stored per address, so moving would hide it.
 	if (err.code === 'EADDRINUSE')
-		fail(`port ${port} is in use. If that’s namedrop, open http://localhost:${port}. If not, pick another with --port.`);
+		fail(`port ${port} is in use. If that’s namedrop, use the link it printed. If not, pick another with --port.`);
 	throw err;
 }
-console.log(`namedrop   ${url}`);
-console.log(demo ? 'account    demo data, nothing is sent to Namecheap' : `settings   ${tilde(settings)}`);
+console.log(`namedrop   ${links.url}`);
+for (const link of links.lan) console.log(`network    ${link}`);
+if (demo) console.log('account    demo data, nothing is sent to Namecheap');
+if (values.lan) console.log('\nAnyone on your network who has the link can edit your DNS, and it travels over plain http.');
 console.log('Ctrl-C to stop');
-if (values.open ?? canOpenBrowser()) openBrowser(url);
+if (values.open ?? canOpenBrowser()) openBrowser(links.url);

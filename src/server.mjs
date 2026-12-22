@@ -1,10 +1,12 @@
 // Local proxy for the Namecheap API. Serves ./public and forwards a short
 // allow-list of DNS commands, adding the credentials on the way out.
 
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
-import https from 'node:https';
-import { envFile, loadConfig, tilde } from './config.mjs';
+import { networkInterfaces } from 'node:os';
+import { forgetKeys, loadConfig } from './config.mjs';
+import { callNamecheap, publicIp } from './namecheap.mjs';
 
 const MAX_BODY = 1024 * 1024;
 
@@ -23,41 +25,6 @@ const COMMANDS = {
 	'namecheap.domains.dns.setHosts': /^(SLD|TLD|EmailType|(HostName|RecordType|Address|MXPref|TTL)\d{1,4})$/,
 	'namecheap.domains.dns.getsrvrecords': /^(SLD|TLD)$/, // undocumented, read-only here
 };
-
-const apiHost = (config) => (config.sandbox ? 'api.sandbox.namecheap.com' : 'api.namecheap.com');
-
-// Namecheap only whitelists IPv4 addresses, so never leave over IPv6.
-function request(host, path, { method = 'GET', body } = {}) {
-	return new Promise((resolve, reject) => {
-		const headers = { 'User-Agent': 'namecheap-dns-ui/1.0' };
-		if (body !== undefined) {
-			headers['Content-Type'] = 'application/x-www-form-urlencoded';
-			headers['Content-Length'] = Buffer.byteLength(body);
-		}
-		const req = https.request({ host, path, method, headers, family: 4, timeout: 45_000 }, (res) => {
-			const chunks = [];
-			res.on('data', (c) => chunks.push(c));
-			res.on('error', reject);
-			res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
-		});
-		req.on('timeout', () => req.destroy(new Error('timed out')));
-		req.on('error', reject);
-		req.end(body);
-	});
-}
-
-// Namecheap sits behind Cloudflare, whose trace page reports the address our
-// requests arrive from: the one that has to be whitelisted.
-let detected = { ip: '', at: 0 };
-async function publicIp(config) {
-	if (config.clientIp) return config.clientIp;
-	if (detected.ip && Date.now() - detected.at < 5 * 60_000) return detected.ip;
-	const res = await request(apiHost(config), '/cdn-cgi/trace');
-	const ip = /^ip=(\d{1,3}(?:\.\d{1,3}){3})$/m.exec(res.body)?.[1];
-	if (!ip) throw new Error(`could not detect this machine’s public IPv4 address; set NAMECHEAP_CLIENT_IP in ${tilde(envFile())}`);
-	detected = { ip, at: Date.now() };
-	return ip;
-}
 
 function send(res, status, type, body) {
 	res.writeHead(status, {
@@ -85,20 +52,16 @@ async function readBody(req) {
 
 async function handleConfig(res, mock) {
 	if (mock) return json(res, 200, { ready: true, demo: true, sandbox: false, account: 'demo', ip: '203.0.113.7' });
+	forgetKeys(); // the page asks for this when connecting, maybe just after a new login
 	const config = await loadConfig();
-	const missing = [];
-	if (!config.apiUser) missing.push('NAMECHEAP_API_USER');
-	if (!config.apiKey) missing.push('NAMECHEAP_API_KEY');
 	const ip = await publicIp(config).catch(() => '');
 	// The key itself never goes to the browser.
 	json(res, 200, {
-		ready: missing.length === 0,
-		missing,
+		ready: Boolean(config.apiUser && config.apiKey),
 		demo: false,
 		sandbox: config.sandbox,
 		account: config.apiUser,
 		ip,
-		envFile: tilde(envFile()),
 	});
 }
 
@@ -121,18 +84,8 @@ async function handleApi(req, res, mock) {
 			upstream = await mock.handle({ ...params, Command: command });
 		} else {
 			const config = await loadConfig();
-			if (!config.apiUser || !config.apiKey)
-				return json(res, 401, { error: `Add your Namecheap API user and key to ${tilde(envFile())}.` });
-			const form = new URLSearchParams({
-				...params,
-				Command: command,
-				ApiUser: config.apiUser,
-				ApiKey: config.apiKey,
-				UserName: config.userName,
-				ClientIp: await publicIp(config),
-			});
-			upstream = await request(apiHost(config), '/xml.response', { method: 'POST', body: form.toString() });
-			if (/Number="1011150"/.test(upstream.body)) detected = { ip: '', at: 0 }; // IP changed or isn't whitelisted
+			if (!config.apiUser || !config.apiKey) return json(res, 409, { error: 'Run namedrop login to add your username and key.' });
+			upstream = await callNamecheap(config, command, params);
 		}
 	} catch (err) {
 		console.log(`${command}  failed: ${err.message}`);
@@ -146,19 +99,38 @@ async function handleApi(req, res, mock) {
 	send(res, 200, 'text/xml; charset=utf-8', upstream.body);
 }
 
-/** Listen on this machine only. Resolves to the URL to open. */
-export async function startServer({ port, demo = false }) {
+/** This machine's IPv4 addresses on the network, private (LAN) ranges first. */
+export function lanAddresses(interfaces = networkInterfaces()) {
+	const all = Object.values(interfaces)
+		.flat()
+		.filter((a) => a.family === 'IPv4' && !a.internal)
+		.map((a) => a.address);
+	const isPrivate = (a) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a);
+	return [...new Set([...all.filter(isPrivate), ...all.filter((a) => !isPrivate(a))])];
+}
+
+function hasToken(req, token) {
+	const sent = Buffer.from(req.headers.authorization ?? '');
+	const want = Buffer.from(`Bearer ${token}`);
+	return sent.length === want.length && timingSafeEqual(sent, want);
+}
+
+/** Resolves to { url, lan, stop }: the link to open here, and the ones for other devices (empty without `lan`). */
+export async function startServer({ port, demo = false, lan = false, token = randomBytes(16).toString('hex') }) {
 	const mock = demo ? await import('./mock.mjs') : null;
-	const hosts = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
-	const origins = new Set([...hosts].map((h) => `http://${h}`));
+	const local = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
 
 	const server = http.createServer(async (req, res) => {
 		try {
-			// Refuse other hostnames (DNS rebinding) and other sites' pages (CSRF).
-			if (!hosts.has(req.headers.host)) return json(res, 403, { error: 'Unexpected Host header.' });
+			// Refuse other hostnames (DNS rebinding). On a network the name varies, and the token is the guard.
+			if (!lan && !local.has(req.headers.host)) return json(res, 403, { error: 'Unexpected Host header.' });
 			const { pathname } = new URL(req.url, 'http://localhost');
+			if (pathname === '/api' || pathname === '/config') {
+				if (!hasToken(req, token)) return json(res, 401, { error: 'token' });
+			}
 			if (req.method === 'POST' && pathname === '/api') {
-				if (!origins.has(req.headers.origin)) return json(res, 403, { error: 'Unexpected Origin header.' });
+				// and other sites' pages (CSRF)
+				if (req.headers.origin !== `http://${req.headers.host}`) return json(res, 403, { error: 'Unexpected Origin header.' });
 				if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return json(res, 415, { error: 'Send JSON.' });
 				return await handleApi(req, res, mock);
 			}
@@ -176,7 +148,8 @@ export async function startServer({ port, demo = false }) {
 	});
 	await new Promise((resolve, reject) => {
 		server.once('error', reject);
-		server.listen(port, '127.0.0.1', resolve);
+		server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', resolve);
 	});
-	return `http://localhost:${port}`;
+	const link = (host) => `http://${host}:${port}/#t=${token}`;
+	return { url: link('localhost'), lan: lan ? lanAddresses().map(link) : [], stop: () => server.close() };
 }

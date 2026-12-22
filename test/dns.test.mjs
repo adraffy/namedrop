@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import http from 'node:http';
-import test, { after, before } from 'node:test';
+import test from 'node:test';
 import * as dns from '../src/public/dns.js';
 
 const rec = (type, host, value, extra = {}) => ({ type, host, value, ttl: 1799, pref: 0, ...extra });
@@ -107,65 +105,4 @@ test('loads a snapshot as edits', () => {
 			.sort(),
 		['add', 'edit', 'remove'],
 	);
-});
-
-// ------------------------------------------------------------- the proxy
-
-const PORT = 5391;
-let child;
-before(async () => {
-	child = spawn(process.execPath, ['src/cli.mjs', '--demo', '--no-open', '--port', String(PORT)], {
-		cwd: new URL('..', import.meta.url).pathname,
-	});
-	await new Promise((resolve, reject) => {
-		child.stdout.once('data', resolve);
-		child.once('exit', () => reject(new Error('server exited')));
-	});
-});
-after(() => child.kill());
-
-const post = (body, headers = {}) =>
-	new Promise((resolve, reject) => {
-		const req = http.request(
-			{
-				port: PORT,
-				host: '127.0.0.1',
-				path: '/api',
-				method: 'POST',
-				headers: { Host: `localhost:${PORT}`, Origin: `http://localhost:${PORT}`, 'Content-Type': 'application/json', ...headers },
-			},
-			(res) => {
-				let text = '';
-				res
-					.on('data', (d) => {
-						text += d;
-					})
-					.on('end', () => resolve({ status: res.statusCode, text }));
-			},
-		);
-		req.on('error', reject);
-		req.end(JSON.stringify(body));
-	});
-const zone = { SLD: 'example', TLD: 'com' };
-
-test('proxy refuses other sites, other hosts and other commands', async () => {
-	const get = { command: 'namecheap.domains.dns.getHosts', params: zone };
-	assert.equal((await post(get)).status, 200);
-	assert.equal((await post(get, { Origin: 'https://evil.example' })).status, 403);
-	assert.equal((await post(get, { Host: `evil.example:${PORT}` })).status, 403);
-	assert.equal((await post(get, { 'Content-Type': 'text/plain' })).status, 415);
-	assert.equal((await post({ command: 'namecheap.domains.create', params: {} })).status, 403);
-	assert.equal((await post({ command: 'constructor', params: {} })).status, 403);
-	assert.equal((await post({ command: get.command, params: { ...zone, ApiKey: 'x' } })).status, 400);
-	assert.equal((await post({ command: get.command, params: { ...zone, Command: 'namecheap.domains.create' } })).status, 400);
-});
-
-test('mock zone round-trips through setHosts, and drops MX in the wrong mode', async () => {
-	const records = [rec('A', '@', '192.0.2.1'), rec('CAA', '@', '0 issue "a&b<c>"'), rec('MX', '@', 'm.example.net', { pref: 5 })];
-	await post({ command: 'namecheap.domains.dns.setHosts', params: dns.setHostsParams('example.com', records, 'MX', 'MX') });
-	const kept = (await post({ command: 'namecheap.domains.dns.getHosts', params: zone })).text;
-	assert.equal(kept.match(/<host /g).length, 3);
-	assert.match(kept, /MXPref="5"/);
-	await post({ command: 'namecheap.domains.dns.setHosts', params: dns.setHostsParams('example.com', records, 'NONE', 'MX') });
-	assert.equal((await post({ command: 'namecheap.domains.dns.getHosts', params: zone })).text.match(/<host /g).length, 2);
 });

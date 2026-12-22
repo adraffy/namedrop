@@ -577,15 +577,6 @@ dialog .actions {
 .setup h2 {
 	font-size: 15px;
 }
-.setup pre {
-	margin: 8px 0 0;
-	padding: 10px 12px;
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	background: var(--side);
-	font: 13px / 1.5 var(--mono);
-	overflow-x: auto;
-}
 .setup .copy {
 	display: flex;
 	align-items: center;
