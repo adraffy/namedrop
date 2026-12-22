@@ -83,6 +83,31 @@ export function rowStatus(row: Row): Status {
 	return sameRecord(row.rec, row.orig) ? 'same' : 'edited';
 }
 
+// Where the setting names are in a value that holds several settings.
+const SPF_NAMES = /(?<=^"?|\s)[+~?-]?(?:v|all|include|a|mx|ptr|ip4|ip6|exists|redirect|exp)(?=[:=/\s"]|$)/gi;
+const TAG_NAMES = /(?<=^"?\s*|;\s*)[a-z][a-z0-9_-]*(?=\s*=)/gi; // DKIM, DMARC: v=DMARC1; p=none
+const TOKEN_NAME = /(?<=^"?)[a-z][a-z0-9_.-]*(?==[^=\s"])/gi; // google-site-verification=…, but not base64's trailing =
+const CAA_NAME = /(?<=^\d+ )[a-z]+/gi;
+
+/** Splits a TXT or CAA value into [text, whether it's a setting's name]. Joined, the pieces are the value. */
+export function valueParts({ type, value }: Rec): [string, boolean][] {
+	let names: RegExp;
+	if (type === 'CAA') names = CAA_NAME;
+	else if (type !== 'TXT') return [[value, false]];
+	else if (/^"?v=spf1(\s|"|$)/i.test(value)) names = SPF_NAMES;
+	else names = /^"?\s*[a-z][a-z0-9_-]*\s*=[^;]*;/i.test(value) ? TAG_NAMES : TOKEN_NAME;
+
+	const parts: [string, boolean][] = [];
+	let end = 0;
+	for (const { 0: name, index } of value.matchAll(names)) {
+		if (index > end) parts.push([value.slice(end, index), false]);
+		parts.push([name, true]);
+		end = index + name.length;
+	}
+	if (end < value.length) parts.push([value.slice(end), false]);
+	return parts;
+}
+
 const HOSTNAME = /^(?=.{1,254}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9-]{2,63}\.?$/i;
 const HOST = /^(@|\*|(\*\.)?[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*)$/i;
 const isIPv4 = (v: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v) && v.split('.').every((n) => Number(n) <= 255 && String(Number(n)) === n);

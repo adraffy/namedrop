@@ -106,3 +106,26 @@ test('loads a snapshot as edits', () => {
 		['add', 'edit', 'remove'],
 	);
 });
+
+test('finds the setting names in TXT and CAA values', () => {
+	const names = (type, value) => {
+		const parts = dns.valueParts(rec(type, '@', value));
+		assert.equal(parts.map(([text]) => text).join(''), value);
+		return parts.filter(([, isName]) => isName).map(([text]) => text);
+	};
+	assert.deepEqual(names('TXT', 'v=spf1 a mx ip4:192.0.2.0/24 include:_spf.example.net redirect=x.net ~all'), [
+		'v',
+		'a',
+		'mx',
+		'ip4',
+		'include',
+		'redirect',
+		'~all',
+	]);
+	assert.deepEqual(names('TXT', 'v=DMARC1; p=quarantine;rua=mailto:a@example.com'), ['v', 'p', 'rua']);
+	assert.deepEqual(names('TXT', '"k=rsa; p=MIGfMA0GCSq=="'), ['k', 'p']);
+	assert.deepEqual(names('TXT', 'google-site-verification=abc_123='), ['google-site-verification']);
+	assert.deepEqual(names('CAA', '0 issuewild "letsencrypt.org"'), ['issuewild']);
+	for (const plain of ['', 'just some words; and more', 'c29tZSB0ZXh0==', 'a mx all']) assert.deepEqual(names('TXT', plain), []);
+	assert.deepEqual(names('CNAME', 'v=spf1 all'), []);
+});

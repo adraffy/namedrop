@@ -43,6 +43,8 @@ const LOOK = {
 const FIELD =
 	'border-transparent bg-transparent shadow-none hover:not-disabled:border-input focus-visible:bg-background aria-invalid:border-destructive dark:bg-transparent dark:hover:bg-transparent';
 const TEXT_FIELD = `${FIELD} px-1.5 py-1 font-mono leading-5 wide:text-[13px]`;
+// Cut mid-line, so a long value looks cut. Editing shows all of it.
+const VALUE_BOX = 'block max-h-[80px] min-h-8 overflow-hidden pt-[5px] pb-1 wrap-anywhere';
 const SELECT_FIELD = `${FIELD} w-full px-2`;
 
 const autosizes = CSS.supports('field-sizing', 'content');
@@ -87,6 +89,8 @@ export const RecordRow = memo(function RecordRow({
 	}, [isNew]);
 
 	const shownValue = value ?? rec.value;
+	const parts = dns.valueParts(rec);
+	const tinted = parts.some(([, isName]) => isName);
 	useLayoutEffect(() => {
 		if (autosizes || !text.current) return;
 		text.current.style.height = 'auto';
@@ -103,7 +107,7 @@ export const RecordRow = memo(function RecordRow({
 			<div
 				className={cn(
 					'grid grid-cols-[20px_minmax(0,1fr)_124px_auto] items-start gap-x-1 gap-y-0.5 pr-3 pl-1.5',
-					status === 'deleted' && '[&_:is(input,textarea,[role=combobox])]:line-through',
+					status === 'deleted' && '[&_:is(input,textarea,[role=combobox],[data-tint])]:line-through',
 					ROW_GRID,
 				)}
 			>
@@ -166,32 +170,48 @@ export const RecordRow = memo(function RecordRow({
 							onBlur={() => setPref(null)}
 						/>
 					)}
-					<Textarea
-						ref={text}
-						rows={1}
-						// cut mid-line, so a long value looks cut
-						className={cn(
-							TEXT_FIELD,
-							'block max-h-[80px] min-h-8 resize-none overflow-y-auto pt-[5px] wrap-anywhere focus-visible:max-h-none',
+					<div className="grid min-w-0 flex-1 *:[grid-area:1/1]">
+						<Textarea
+							ref={text}
+							rows={1}
+							className={cn(TEXT_FIELD, VALUE_BOX, 'peer resize-none focus:max-h-none', tinted && 'not-focus:text-transparent')}
+							aria-label="Value"
+							placeholder={dns.typeHint(rec.type)}
+							spellCheck={false}
+							autoCapitalize="off"
+							aria-invalid={invalid('value')}
+							disabled={disabled}
+							value={shownValue}
+							onChange={(e) => {
+								setValue(e.target.value);
+								edit({ value: dns.cleanValue(e.target.value) });
+							}}
+							onKeyDown={(e) => {
+								if (e.key !== 'Enter') return;
+								e.preventDefault();
+								e.currentTarget.blur();
+							}}
+							onBlur={() => setValue(null)}
+						/>
+						{/* A text box can't colour its text, so this covers it until you edit. It has to wrap exactly the same way. */}
+						{tinted && (
+							<div
+								aria-hidden="true"
+								data-tint
+								className={cn(
+									VALUE_BOX,
+									'pointer-events-none border border-transparent px-1.5 font-mono text-base leading-5 whitespace-pre-wrap peer-focus:hidden md:text-sm wide:text-[13px]',
+									disabled && 'opacity-50',
+								)}
+							>
+								{parts.map(([part, isName], i) => (
+									<span key={i} className={isName ? typeInk(rec.type) : undefined}>
+										{part}
+									</span>
+								))}
+							</div>
 						)}
-						aria-label="Value"
-						placeholder={dns.typeHint(rec.type)}
-						spellCheck={false}
-						autoCapitalize="off"
-						aria-invalid={invalid('value')}
-						disabled={disabled}
-						value={shownValue}
-						onChange={(e) => {
-							setValue(e.target.value);
-							edit({ value: dns.cleanValue(e.target.value) });
-						}}
-						onKeyDown={(e) => {
-							if (e.key !== 'Enter') return;
-							e.preventDefault();
-							e.currentTarget.blur();
-						}}
-						onBlur={() => setValue(null)}
-					/>
+					</div>
 					{rec.ddns && (
 						<Badge variant="outline" className="mt-1.5 text-muted-foreground" title="Dynamic DNS is on for this record">
 							DDNS
