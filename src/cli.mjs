@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { loadConfig } from './config.mjs';
 import { login, logout } from './login.mjs';
 import { startServer } from './server.mjs';
+import { upgrade, version } from './upgrade.mjs';
 
 const HELP = `namedrop: a better editor for Namecheap DNS records
 
@@ -13,12 +13,13 @@ usage:
   namedrop --demo       try it on a fake account, with no API key
   namedrop login        save your Namecheap username and API key (the first launch asks too)
   namedrop logout       forget them
+  namedrop upgrade      update to the latest version
+  namedrop version      show the version and commit (also: --version)
 
 options:
   --lan                 also listen on your network, and print this machine's LAN link
   --port <n>            server port (default: 5380, or 5381 for --demo)
   --open / --no-open    open the browser (default: open, unless running over SSH)
-  -v, --version         show the version
   -h, --help            show this help
 `;
 
@@ -63,15 +64,17 @@ if (values.help) {
 	process.stdout.write(HELP);
 	process.exit();
 }
-if (values.version) {
-	console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
-	process.exit();
-}
 
 const [command, ...extra] = positionals;
-if (extra.length || (command && command !== 'login' && command !== 'logout')) {
+if (extra.length || (command && !['login', 'logout', 'upgrade', 'version'].includes(command))) {
 	fail(`unknown command: ${positionals.join(' ')}\nrun namedrop --help for usage`);
 }
+if (values.version || command === 'version') {
+	console.log(version());
+	process.exit();
+}
+if (command === 'upgrade') process.exit((await upgrade()) ? 0 : 1);
+
 const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY);
 if (command === 'logout') {
 	await logout();
