@@ -11,10 +11,26 @@ import { deleteRecord, editRecord, undoRecord } from '../lib/store.ts';
 import { Choice } from './Choice.tsx';
 
 /** One line on a wide screen, shared with the column titles. */
-export const ROW_GRID = 'wide:grid-cols-[16px_132px_minmax(140px,1fr)_minmax(150px,2.2fr)_116px_66px] wide:gap-x-1.5 wide:pr-6 wide:pl-4';
+export const ROW_GRID = 'wide:grid-cols-[16px_132px_minmax(140px,1fr)_minmax(150px,3fr)_116px_66px] wide:gap-x-1.5 wide:pr-6 wide:pl-4';
 
 const TYPE_OPTIONS = dns.TYPES.map(([type, label]): dns.Option => [type, label]);
 const TTL_OPTIONS = dns.TTLS.map(([ttl, label]): dns.Option => [String(ttl), label]);
+
+const TYPE_INK: Record<string, string> = {
+	A: 'text-type-address',
+	AAAA: 'text-type-address',
+	CNAME: 'text-type-name',
+	ALIAS: 'text-type-name',
+	MX: 'text-type-mail',
+	MXE: 'text-type-mail',
+	TXT: 'text-type-text',
+	URL: 'text-type-web',
+	URL301: 'text-type-web',
+	FRAME: 'text-type-web',
+	CAA: 'text-type-policy',
+	NS: 'text-type-policy',
+};
+const typeInk = (type: string) => TYPE_INK[type];
 
 const LOOK = {
 	same: { mark: '', row: 'hover:bg-muted/60', ink: '' },
@@ -100,11 +116,13 @@ export const RecordRow = memo(function RecordRow({
 					value={rec.type}
 					text={dns.typeLabel(rec.type)}
 					options={TYPE_OPTIONS}
+					ink={typeInk}
 					onChange={(t) => edit({ type: t, ...(t === 'MX' && !rec.pref && { pref: 10 }) })}
 					disabled={disabled}
 					className={SELECT_FIELD}
 				/>
-				<div className="col-span-3 col-start-2 row-start-2 flex min-w-0 items-center wide:col-span-1 wide:col-start-auto wide:row-start-auto">
+				{/* The suffix wraps out of sight when it doesn't fit: cut short, it could read as a trailing dot. The margin is for the focus ring. */}
+				<div className="col-span-3 col-start-2 row-start-2 flex h-8 min-w-0 flex-wrap overflow-clip [overflow-clip-margin:4px] wide:col-span-1 wide:col-start-auto wide:row-start-auto">
 					<Input
 						className={cn(TEXT_FIELD, 'field-sizing-content h-8 w-auto max-w-full min-w-9 flex-[0_1_auto]')}
 						aria-label="Host"
@@ -126,7 +144,9 @@ export const RecordRow = memo(function RecordRow({
 						}}
 					/>
 					{rec.host !== '@' && (
-						<span className="-ml-1.5 min-w-0 flex-1 truncate font-mono text-[13px] text-muted-foreground">.{domain}</span>
+						<span className="-ml-1.5 shrink-0 pt-px font-mono text-[11px] leading-[31px] whitespace-nowrap text-muted-foreground">
+							.{domain}
+						</span>
 					)}
 				</div>
 				<div className="col-span-3 col-start-2 row-start-3 flex min-w-0 items-start gap-1 wide:col-span-1 wide:col-start-auto wide:row-start-auto">

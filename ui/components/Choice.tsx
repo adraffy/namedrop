@@ -9,6 +9,7 @@ export function Choice({
 	text,
 	options,
 	onChange,
+	ink,
 	...trigger
 }: {
 	label: string;
@@ -17,6 +18,8 @@ export function Choice({
 	text: string;
 	options: Option[];
 	onChange: (value: string) => void;
+	/** A text colour for each value. */
+	ink?: (value: string) => string | undefined;
 	disabled?: boolean;
 	className?: string;
 	ref?: Ref<HTMLButtonElement>;
@@ -26,13 +29,15 @@ export function Choice({
 	return (
 		<Select open={open} onOpenChange={setOpen} value={value} onValueChange={onChange}>
 			<SelectTrigger size="sm" aria-label={label} {...trigger}>
-				<SelectValue>{text}</SelectValue>
+				<SelectValue>
+					<span className={ink?.(value)}>{text}</span>
+				</SelectValue>
 			</SelectTrigger>
 			{open && (
 				<SelectContent position="popper" align="start">
 					{all.map(([v, name]) => (
 						<SelectItem key={v} value={v}>
-							{name}
+							<span className={ink?.(v)}>{name}</span>
 						</SelectItem>
 					))}
 				</SelectContent>
