@@ -44,22 +44,19 @@ export function ZoneView({ zone, ...props }: Props) {
 	);
 }
 
-/** The domain, linked to its website. Plain http, because Namecheap's own redirects don't answer https. */
+/** The domain, and a link to its website. Plain http, because Namecheap's own redirects don't answer https. */
 function Title({ domain }: { domain: string }) {
+	const label = `Open ${domain} in a new tab`;
 	return (
-		<h1 className="flex w-full items-center gap-2.5 text-xl leading-8 font-semibold wide:w-auto">
+		<div className="flex w-full items-center gap-2.5 wide:w-auto">
 			<img src="/icon.svg" alt="" className="size-7 shrink-0" />
-			<a
-				href={`http://${domain}`}
-				target="_blank"
-				rel="noreferrer"
-				title={`Open ${domain} in a new tab`}
-				className="group flex min-w-0 items-center gap-1.5 rounded-sm outline-none hover:underline hover:decoration-primary hover:underline-offset-4 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-			>
-				<span className="min-w-0 wrap-anywhere">{domain}</span>
-				<ExternalLink aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
-			</a>
-		</h1>
+			<h1 className="min-w-0 text-xl leading-8 font-semibold wrap-anywhere">{domain}</h1>
+			<Button asChild variant="ghost" size="icon-sm" className="-ml-1.5 text-muted-foreground hover:text-primary">
+				<a href={`http://${domain}`} target="_blank" rel="noreferrer" title={label} aria-label={label}>
+					<ExternalLink />
+				</a>
+			</Button>
+		</div>
 	);
 }
 
