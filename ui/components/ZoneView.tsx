@@ -1,4 +1,4 @@
-import { History, Plus, RefreshCw } from 'lucide-react';
+import { ExternalLink, History, Plus, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,7 +21,9 @@ export function ZoneView({ zone, ...props }: Props) {
 	const external = error && (error.code === 2030288 || domains.find((d) => d.name === domain)?.external);
 	return (
 		<>
-			<h1 className="px-3.5 py-3.5 text-xl leading-8 font-semibold wrap-anywhere wide:px-6">{domain}</h1>
+			<header className="px-3.5 py-3.5 wide:px-6">
+				<Title domain={domain} />
+			</header>
 			{error ? (
 				<Notice
 					tone={external ? 'plain' : 'bad'}
@@ -39,6 +41,25 @@ export function ZoneView({ zone, ...props }: Props) {
 				<p className="px-3.5 py-6 text-muted-foreground wide:px-6">Loading records…</p>
 			)}
 		</>
+	);
+}
+
+/** The domain, linked to its website. Plain http, because Namecheap's own redirects don't answer https. */
+function Title({ domain }: { domain: string }) {
+	return (
+		<h1 className="flex w-full items-center gap-2.5 text-xl leading-8 font-semibold wide:w-auto">
+			<img src="/icon.svg" alt="" className="size-7 shrink-0" />
+			<a
+				href={`http://${domain}`}
+				target="_blank"
+				rel="noreferrer"
+				title={`Open ${domain} in a new tab`}
+				className="group flex min-w-0 items-center gap-1.5 rounded-sm outline-none hover:underline hover:decoration-primary hover:underline-offset-4 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+			>
+				<span className="min-w-0 wrap-anywhere">{domain}</span>
+				<ExternalLink aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+			</a>
+		</h1>
 	);
 }
 
@@ -64,7 +85,7 @@ function Records({ domain, zone, newRow, onAdd, onHistory }: { domain: string; z
 	return (
 		<>
 			<header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3.5 wide:px-6">
-				<h1 className="w-full text-xl leading-8 font-semibold wrap-anywhere wide:w-auto">{domain}</h1>
+				<Title domain={domain} />
 				<div className="flex items-center gap-2 text-muted-foreground">
 					Mail
 					<Choice
@@ -77,7 +98,7 @@ function Records({ domain, zone, newRow, onAdd, onHistory }: { domain: string; z
 						className="text-foreground"
 					/>
 				</div>
-				<div className="flex w-full flex-wrap gap-2 *:flex-1 wide:ml-auto wide:w-auto wide:*:flex-none">
+				<div className="flex w-full flex-wrap gap-2 *:grow wide:ml-auto wide:w-auto wide:*:grow-0">
 					<Input
 						type="search"
 						className="h-8 basis-full wide:w-44 wide:basis-auto"

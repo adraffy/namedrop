@@ -208,6 +208,7 @@ export const RecordRow = memo(function RecordRow({
 						<Button
 							variant="ghost"
 							size="icon-sm"
+							className="hover:bg-removed-soft hover:text-removed dark:hover:bg-removed-soft"
 							aria-label="Delete record"
 							title="Delete"
 							disabled={locked}

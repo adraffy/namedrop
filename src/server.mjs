@@ -15,6 +15,7 @@ const MAX_BODY = 1024 * 1024;
 const uiFile = (name) => readFile(new URL(`../ui/${name}`, import.meta.url), 'utf8');
 const PAGE = {
 	'/': ['text/html; charset=utf-8', async (nonce) => (await uiFile('index.html')).replace('{{nonce}}', nonce)],
+	'/theme.js': ['text/javascript; charset=utf-8', () => uiFile('theme.js')],
 	'/main.js': ['text/javascript; charset=utf-8', async () => (await uiBundle()).js],
 	'/main.css': ['text/css; charset=utf-8', async () => (await uiBundle()).css],
 	'/icon.svg': ['image/svg+xml', () => uiFile('icon.svg')],

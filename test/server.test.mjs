@@ -96,5 +96,6 @@ test('serves a built page whose policy covers what it needs', async () => {
 	assert.match(css, /\.flex\{/); // utility classes were found
 	assert.match(css, /940px/);
 	assert.equal((await get('/icon.svg')).status, 200);
+	assert.equal((await get('/theme.js')).status, 200);
 	assert.equal((await get('/main.tsx')).status, 404);
 });

@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import type { Option } from '../lib/dns.ts';
 import { plural, useStore, zoneChanges } from '../lib/store.ts';
 import { Choice } from './Choice.tsx';
+import { ThemeToggle } from './ThemeToggle.tsx';
 
 const open = (domain: string) => {
 	location.hash = domain;
@@ -47,7 +48,7 @@ export function Sidebar() {
 								title={name}
 								aria-current={name === current ? 'page' : undefined}
 								onClick={() => open(name)}
-								className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current]:bg-accent aria-[current]:font-medium"
+								className="relative flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current]:bg-accent aria-[current]:font-medium aria-[current]:before:absolute aria-[current]:before:inset-y-1.5 aria-[current]:before:left-0 aria-[current]:before:w-[3px] aria-[current]:before:rounded-full aria-[current]:before:bg-primary"
 							>
 								<span className="flex-1 truncate">{name}</span>
 								{(unsaved || external) && (
@@ -69,9 +70,10 @@ export function Sidebar() {
 				onChange={open}
 				className="min-w-0 flex-1 bg-background wide:hidden"
 			/>
-			<div className="flex items-center gap-2 text-muted-foreground wide:border-t wide:px-3.5 wide:py-2.5">
+			<div className="flex items-center gap-2 text-muted-foreground wide:border-t wide:py-1.5 wide:pr-1.5 wide:pl-3.5">
 				<span className="flex-1 truncate">{config.account}</span>
 				{note && <Badge variant="outline">{note}</Badge>}
+				<ThemeToggle />
 			</div>
 		</nav>
 	);

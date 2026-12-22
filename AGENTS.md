@@ -49,7 +49,8 @@ test/
 - `components/ui` is shadcn's code (`components.json`), left in its own formatting. `select.tsx` has one local change: it passes the nonce.
 - The page's CSP allows only same-origin scripts and styles, so no CDNs. Radix adds a few `<style>` tags, which carry a nonce that changes on every load (`lib/nonce.ts`).
 - Use `Choice` for a select. It renders its items only while open, because a zone can have hundreds of them.
-- In the page, colour means something: green added, amber edited, red removed. Everything else is monochrome.
+- In the page, green means added, amber edited and red removed (or about to be). The logo's orange is the accent, for the main action, the focus ring and the selected domain; keep it off the record rows. Everything else is neutral.
+- Check UI changes in light and dark. `ui/theme.js` sets the theme before the first paint, and `lib/theme.ts` handles the toggle.
 - Settings never live in the package folder, which every update replaces.
 - `bun add -g github:adraffy/namedrop` keeps the commit in bun's lockfile, so `namedrop upgrade` installs `#<commit>`. To test it, install one commit into a temp `BUN_INSTALL`, push another, and upgrade.
 

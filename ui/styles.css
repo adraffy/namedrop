@@ -1,20 +1,21 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* follows the system */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+@custom-variant dark (&:is(.dark *));
 
-/* shadcn's neutral theme. The only colours on screen mean something: green added, amber edited, red removed. */
+/* shadcn's neutral theme, with the logo's orange for the main action, the focus ring and where you are.
+   Everything else in colour is about a change: green added, amber edited, red removed. */
 :root {
-	color-scheme: light dark;
+	color-scheme: light;
 	--radius: 0.625rem;
 	--background: oklch(1 0 0);
 	--foreground: oklch(0.145 0 0);
 	--sidebar: oklch(0.975 0 0);
 	--popover: oklch(1 0 0);
 	--popover-foreground: oklch(0.145 0 0);
-	--primary: oklch(0.205 0 0);
-	--primary-foreground: oklch(0.985 0 0);
+	/* the logo's #f15a29, deep enough for white text on it */
+	--primary: #cf4517;
+	--primary-foreground: #fff;
 	--secondary: oklch(0.97 0 0);
 	--secondary-foreground: oklch(0.205 0 0);
 	--muted: oklch(0.97 0 0);
@@ -24,41 +25,40 @@
 	--destructive: oklch(0.53 0.2 27.3);
 	--border: oklch(0.922 0 0);
 	--input: oklch(0.89 0 0);
-	--ring: oklch(0.6 0 0);
+	--ring: #f15a29;
 	--added: oklch(0.47 0.12 152);
 	--added-soft: oklch(0.965 0.025 155);
-	--edited: oklch(0.5 0.11 70);
-	--edited-soft: oklch(0.97 0.035 85);
-	--removed: oklch(0.53 0.2 27.3);
-	--removed-soft: oklch(0.965 0.018 20);
+	--edited: oklch(0.5 0.1 85);
+	--edited-soft: oklch(0.97 0.05 95);
+	--removed: oklch(0.53 0.21 20);
+	--removed-soft: oklch(0.965 0.018 10);
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--background: oklch(0.145 0 0);
-		--foreground: oklch(0.985 0 0);
-		--sidebar: oklch(0.185 0 0);
-		--popover: oklch(0.205 0 0);
-		--popover-foreground: oklch(0.985 0 0);
-		--primary: oklch(0.922 0 0);
-		--primary-foreground: oklch(0.205 0 0);
-		--secondary: oklch(0.269 0 0);
-		--secondary-foreground: oklch(0.985 0 0);
-		--muted: oklch(0.269 0 0);
-		--muted-foreground: oklch(0.708 0 0);
-		--accent: oklch(0.269 0 0);
-		--accent-foreground: oklch(0.985 0 0);
-		--destructive: oklch(0.704 0.191 22.2);
-		--border: oklch(1 0 0 / 10%);
-		--input: oklch(1 0 0 / 15%);
-		--ring: oklch(0.62 0 0);
-		--added: oklch(0.79 0.13 155);
-		--added-soft: oklch(0.255 0.04 155);
-		--edited: oklch(0.82 0.13 82);
-		--edited-soft: oklch(0.265 0.04 80);
-		--removed: oklch(0.76 0.14 22);
-		--removed-soft: oklch(0.255 0.05 22);
-	}
+.dark {
+	color-scheme: dark;
+	--background: oklch(0.145 0 0);
+	--foreground: oklch(0.985 0 0);
+	--sidebar: oklch(0.185 0 0);
+	--popover: oklch(0.205 0 0);
+	--popover-foreground: oklch(0.985 0 0);
+	--primary: #f15a29;
+	--primary-foreground: oklch(0.16 0.03 40);
+	--secondary: oklch(0.269 0 0);
+	--secondary-foreground: oklch(0.985 0 0);
+	--muted: oklch(0.269 0 0);
+	--muted-foreground: oklch(0.708 0 0);
+	--accent: oklch(0.269 0 0);
+	--accent-foreground: oklch(0.985 0 0);
+	--destructive: oklch(0.704 0.191 22.2);
+	--border: oklch(1 0 0 / 10%);
+	--input: oklch(1 0 0 / 15%);
+	--ring: #f15a29;
+	--added: oklch(0.79 0.13 155);
+	--added-soft: oklch(0.255 0.04 155);
+	--edited: oklch(0.85 0.13 92);
+	--edited-soft: oklch(0.27 0.045 95);
+	--removed: oklch(0.74 0.16 15);
+	--removed-soft: oklch(0.255 0.055 12);
 }
 
 @theme inline {
