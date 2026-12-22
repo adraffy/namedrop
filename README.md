@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="ui/icon.svg" width="128" height="128" alt="namedrop icon">
+</p>
+
 # namedrop
 
 A better editor for Namecheap DNS records. Run one command, and edit any of your domains in a single page: change records in place, review the difference, save.

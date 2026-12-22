@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#202a35"/><path d="M4 5h8M4 8h5M4 11h7" stroke="#fff" stroke-width="1.5"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+	<title>namedrop</title>
+	<path fill="#f15a29" d="M0 64V4h15L24 38V4H60v14h4v6H44v-6h4v-2H36v48H21L12 30V64Z"/>
+	<path fill="#1a8fd6" transform="translate(54 54)" d="M0-25C3-16.5 10-9.2 10 0A10 10 0 0 1-10 0C-10-9.2-3-16.5 0-25Z"/>
+</svg>
