@@ -12,7 +12,8 @@ A better editor for Namecheap DNS records. Run one command, and edit any of your
 ## Requirements
 
 - [Bun](https://bun.sh) 1.2 or newer
-- A Namecheap account with [API access](https://ap.www.namecheap.com/settings/tools/apiaccess/). Namecheap [asks for](https://www.namecheap.com/support/api/intro/) 20 domains, a $50 balance, or $50 spent in the last two years.
+- Namecheap account with [API access](https://ap.www.namecheap.com/settings/tools/apiaccess/)
+  - [Requires](https://www.namecheap.com/support/api/intro/) one of: 20 domains, a $50 balance, or $50 spent in the last two years
 
 ## Install
 
