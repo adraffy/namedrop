@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* follows the system */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/* shadcn's neutral theme. The only colours on screen mean something: green added, amber edited, red removed. */
+:root {
+	color-scheme: light dark;
+	--radius: 0.625rem;
+	--background: oklch(1 0 0);
+	--foreground: oklch(0.145 0 0);
+	--sidebar: oklch(0.975 0 0);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.145 0 0);
+	--primary: oklch(0.205 0 0);
+	--primary-foreground: oklch(0.985 0 0);
+	--secondary: oklch(0.97 0 0);
+	--secondary-foreground: oklch(0.205 0 0);
+	--muted: oklch(0.97 0 0);
+	--muted-foreground: oklch(0.5 0 0);
+	--accent: oklch(0.95 0 0);
+	--accent-foreground: oklch(0.205 0 0);
+	--destructive: oklch(0.53 0.2 27.3);
+	--border: oklch(0.922 0 0);
+	--input: oklch(0.89 0 0);
+	--ring: oklch(0.6 0 0);
+	--added: oklch(0.47 0.12 152);
+	--added-soft: oklch(0.965 0.025 155);
+	--edited: oklch(0.5 0.11 70);
+	--edited-soft: oklch(0.97 0.035 85);
+	--removed: oklch(0.53 0.2 27.3);
+	--removed-soft: oklch(0.965 0.018 20);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--background: oklch(0.145 0 0);
+		--foreground: oklch(0.985 0 0);
+		--sidebar: oklch(0.185 0 0);
+		--popover: oklch(0.205 0 0);
+		--popover-foreground: oklch(0.985 0 0);
+		--primary: oklch(0.922 0 0);
+		--primary-foreground: oklch(0.205 0 0);
+		--secondary: oklch(0.269 0 0);
+		--secondary-foreground: oklch(0.985 0 0);
+		--muted: oklch(0.269 0 0);
+		--muted-foreground: oklch(0.708 0 0);
+		--accent: oklch(0.269 0 0);
+		--accent-foreground: oklch(0.985 0 0);
+		--destructive: oklch(0.704 0.191 22.2);
+		--border: oklch(1 0 0 / 10%);
+		--input: oklch(1 0 0 / 15%);
+		--ring: oklch(0.62 0 0);
+		--added: oklch(0.79 0.13 155);
+		--added-soft: oklch(0.255 0.04 155);
+		--edited: oklch(0.82 0.13 82);
+		--edited-soft: oklch(0.265 0.04 80);
+		--removed: oklch(0.76 0.14 22);
+		--removed-soft: oklch(0.255 0.05 22);
+	}
+}
+
+@theme inline {
+	/* where the domain list becomes a sidebar and records become one line each */
+	--breakpoint-wide: 940px;
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-sidebar: var(--sidebar);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-added: var(--added);
+	--color-added-soft: var(--added-soft);
+	--color-edited: var(--edited);
+	--color-edited-soft: var(--edited-soft);
+	--color-removed: var(--removed);
+	--color-removed-soft: var(--removed-soft);
+	--font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	body {
+		@apply bg-background text-sm text-foreground antialiased;
+	}
+	/* Tailwind v4 resets buttons to the default cursor */
+	button:not(:disabled),
+	[role="option"]:not([data-disabled]) {
+		cursor: pointer;
+	}
+}

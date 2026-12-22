@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import test, { after, before } from 'node:test';
-import * as dns from '../src/public/dns.js';
 import { lanAddresses, startServer } from '../src/server.mjs';
+import * as dns from '../ui/lib/dns.ts';
 
 const PORT = 5391;
 const LAN_PORT = 5393;
@@ -80,4 +80,21 @@ test('mock zone round-trips through setHosts, and drops MX in the wrong mode', a
 	assert.equal(await count(), 3);
 	await save('NONE');
 	assert.equal(await count(), 2);
+});
+
+test('serves a built page whose policy covers what it needs', async () => {
+	const get = (path) => fetch(`http://localhost:${PORT}${path}`);
+	const page = await get('/');
+	const policy = page.headers.get('content-security-policy');
+	const [, nonce] = /nonce="([^"]+)"/.exec(await page.text());
+	assert.ok(policy.includes(`'nonce-${nonce}'`));
+	assert.ok(!policy.includes('unsafe'));
+	assert.ok(!(await (await get('/')).text()).includes(nonce)); // new each time
+
+	assert.match(await (await get('/main.js')).text(), /Review changes/);
+	const css = await (await get('/main.css')).text();
+	assert.match(css, /\.flex\{/); // utility classes were found
+	assert.match(css, /940px/);
+	assert.equal((await get('/icon.svg')).status, 200);
+	assert.equal((await get('/main.tsx')).status, 404);
 });

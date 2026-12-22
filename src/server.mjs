@@ -1,20 +1,23 @@
-// Local proxy for the Namecheap API. Serves ./public and forwards a short
+// Local proxy for the Namecheap API. Serves the page in ../ui and forwards a short
 // allow-list of DNS commands, adding the credentials on the way out.
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import { networkInterfaces } from 'node:os';
+import { uiBundle } from './bundle.mjs';
 import { forgetKeys, loadConfig } from './config.mjs';
+import { logCall, outcome } from './log.mjs';
 import { callNamecheap, publicIp } from './namecheap.mjs';
 
 const MAX_BODY = 1024 * 1024;
 
-const STATIC = {
-	'/': ['index.html', 'text/html; charset=utf-8'],
-	'/app.js': ['app.js', 'text/javascript; charset=utf-8'],
-	'/dns.js': ['dns.js', 'text/javascript; charset=utf-8'],
-	'/style.css': ['style.css', 'text/css; charset=utf-8'],
+const uiFile = (name) => readFile(new URL(`../ui/${name}`, import.meta.url), 'utf8');
+const PAGE = {
+	'/': ['text/html; charset=utf-8', async (nonce) => (await uiFile('index.html')).replace('{{nonce}}', nonce)],
+	'/main.js': ['text/javascript; charset=utf-8', async () => (await uiBundle()).js],
+	'/main.css': ['text/css; charset=utf-8', async () => (await uiBundle()).css],
+	'/icon.svg': ['image/svg+xml', () => uiFile('icon.svg')],
 };
 
 // The API key can also buy, transfer and delete things. Nothing outside this
@@ -26,14 +29,14 @@ const COMMANDS = {
 	'namecheap.domains.dns.getsrvrecords': /^(SLD|TLD)$/, // undocumented, read-only here
 };
 
-function send(res, status, type, body) {
+// The nonce is for the few <style> tags Radix adds (see ui/lib/nonce.ts).
+function send(res, status, type, body, nonce) {
 	res.writeHead(status, {
 		'Content-Type': type,
 		'Cache-Control': 'no-store',
 		'X-Content-Type-Options': 'nosniff',
 		'Referrer-Policy': 'no-referrer',
-		'Content-Security-Policy':
-			"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+		'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self'${nonce ? ` 'nonce-${nonce}'` : ''}; connect-src 'self'; img-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
 	});
 	res.end(body);
 }
@@ -88,10 +91,10 @@ async function handleApi(req, res, mock) {
 			upstream = await callNamecheap(config, command, params);
 		}
 	} catch (err) {
-		console.log(`${command}  failed: ${err.message}`);
+		logCall(command, started, [`failed: ${err.message}`, 'bad']);
 		return json(res, 502, { error: `Couldn’t reach Namecheap: ${err.message}.` });
 	}
-	console.log(`${command}  ${upstream.status}  ${Date.now() - started}ms`);
+	logCall(command, started, outcome(upstream));
 	// 405 is how Namecheap says "rate limited".
 	if (upstream.status === 405)
 		return json(res, 429, { error: 'Namecheap’s limit of 20 requests a minute was reached. Wait a minute, then try again.' });
@@ -136,9 +139,10 @@ export async function startServer({ port, demo = false, lan = false, token = ran
 			}
 			if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });
 			if (pathname === '/config') return await handleConfig(res, mock);
-			if (Object.hasOwn(STATIC, pathname)) {
-				const [name, type] = STATIC[pathname];
-				return send(res, 200, type, await readFile(new URL(`public/${name}`, import.meta.url)));
+			if (Object.hasOwn(PAGE, pathname)) {
+				const [type, body] = PAGE[pathname];
+				const nonce = randomBytes(16).toString('base64');
+				return send(res, 200, type, await body(nonce), nonce);
 			}
 			json(res, 404, { error: 'Not found.' });
 		} catch (err) {
@@ -150,6 +154,7 @@ export async function startServer({ port, demo = false, lan = false, token = ran
 		server.once('error', reject);
 		server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', resolve);
 	});
+	uiBundle().catch(() => {}); // a head start; a request for the page reports any error
 	const link = (host) => `http://${host}:${port}/#t=${token}`;
 	return { url: link('localhost'), lan: lan ? lanAddresses().map(link) : [], stop: () => server.close() };
 }

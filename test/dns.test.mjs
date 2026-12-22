@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as dns from '../src/public/dns.js';
+import * as dns from '../ui/lib/dns.ts';
 
 const rec = (type, host, value, extra = {}) => ({ type, host, value, ttl: 1799, pref: 0, ...extra });
 const added = (r) => ({ rec: r, orig: null, deleted: false });

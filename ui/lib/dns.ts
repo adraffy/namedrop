@@ -1,11 +1,26 @@
 // Zone logic with no DOM in it: cleaning, validating, diffing and encoding.
 //
-// A record is { host, type, value, ttl, pref }. A row wraps one for editing:
-// { rec, orig, deleted }, where orig is the record as loaded, or null if new.
+// A row wraps a record for editing. orig is the record as loaded, or null if new.
+
+export type Rec = { host: string; type: string; value: string; ttl: number; pref: number; ddns?: boolean };
+export type Row = { id: number; rec: Rec; orig: Rec | null; deleted: boolean };
+export type Hosts = { mode: string; records: Rec[] };
+export type Status = 'same' | 'new' | 'edited' | 'deleted';
+export type Check = { error?: string; warning?: string; field?: 'host' | 'value' | 'pref'; needsMode?: string };
+export type Change =
+	| { kind: 'mail'; before: string; after: string }
+	| { kind: 'add'; after: Rec }
+	| { kind: 'edit'; before: Rec; after: Rec }
+	| { kind: 'remove'; before: Rec };
+/** A value and its label. */
+export type Option<T = string> = [T, string];
+
+let lastId = 0;
+export const makeRow = (rec: Rec, orig: Rec | null = null): Row => ({ id: ++lastId, rec: { ...rec }, orig, deleted: false });
 
 export const AUTO_TTL = 1799; // what Namecheap stores for "Automatic"
 
-export const TYPES = [
+export const TYPES: [string, string, string][] = [
 	['A', 'A', '192.0.2.10'],
 	['AAAA', 'AAAA', '2001:db8::10'],
 	['CNAME', 'CNAME', 'target.example.net'],
@@ -19,10 +34,10 @@ export const TYPES = [
 	['URL301', 'Redirect 301', 'https://example.net/'],
 	['FRAME', 'Masked frame', 'https://example.net/'],
 ];
-export const typeLabel = (type) => TYPES.find(([t]) => t === type)?.[1] ?? type;
-export const typeHint = (type) => TYPES.find(([t]) => t === type)?.[2] ?? '';
+export const typeLabel = (type: string) => TYPES.find(([t]) => t === type)?.[1] ?? type;
+export const typeHint = (type: string) => TYPES.find(([t]) => t === type)?.[2] ?? '';
 
-export const MAIL_MODES = [
+export const MAIL_MODES: Option[] = [
 	['NONE', 'Off'],
 	['MX', 'Custom MX'],
 	['MXE', 'MXE (one IP)'],
@@ -30,9 +45,9 @@ export const MAIL_MODES = [
 	['OX', 'Private Email'],
 	['GMAIL', 'Google Workspace'],
 ];
-export const mailLabel = (mode) => MAIL_MODES.find(([m]) => m === mode)?.[1] ?? mode;
+export const mailLabel = (mode: string) => MAIL_MODES.find(([m]) => m === mode)?.[1] ?? mode;
 
-export const TTLS = [
+export const TTLS: Option<number>[] = [
 	[AUTO_TTL, 'Automatic'],
 	[60, '1 min'],
 	[300, '5 min'],
@@ -40,29 +55,29 @@ export const TTLS = [
 	[1800, '30 min'],
 	[3600, '60 min'],
 ];
-export const ttlLabel = (ttl) => TTLS.find(([t]) => t === ttl)?.[1] ?? `${ttl} s`;
+export const ttlLabel = (ttl: number) => TTLS.find(([t]) => t === ttl)?.[1] ?? `${ttl} s`;
 
 // Registered names are always one label plus the public suffix.
-export function splitDomain(domain) {
+export function splitDomain(domain: string) {
 	const dot = domain.indexOf('.');
 	return { SLD: domain.slice(0, dot), TLD: domain.slice(dot + 1) };
 }
 
 // Services often hand out full names. "_acme.example.com" typed into Namecheap
 // becomes _acme.example.com.example.com, so strip the domain.
-export function cleanHost(host, domain) {
+export function cleanHost(host: string, domain: string) {
 	const h = host.trim().toLowerCase().replace(/\.$/, '');
 	if (h === '' || h === domain) return '@';
 	return h.endsWith(`.${domain}`) ? h.slice(0, -domain.length - 1) : h;
 }
 
-export const cleanValue = (value) => value.replace(/[\r\n]+/g, '').trim();
+export const cleanValue = (value: string) => value.replace(/[\r\n]+/g, '').trim();
 
-const key = (r) =>
+const key = (r: Rec) =>
 	JSON.stringify([r.host.toLowerCase() || '@', r.type, r.value.replace(/\.$/, ''), r.ttl || AUTO_TTL, r.type === 'MX' ? r.pref : 0]);
-export const sameRecord = (a, b) => key(a) === key(b);
+export const sameRecord = (a: Rec, b: Rec) => key(a) === key(b);
 
-export function rowStatus(row) {
+export function rowStatus(row: Row): Status {
 	if (!row.orig) return 'new';
 	if (row.deleted) return 'deleted';
 	return sameRecord(row.rec, row.orig) ? 'same' : 'edited';
@@ -70,11 +85,11 @@ export function rowStatus(row) {
 
 const HOSTNAME = /^(?=.{1,254}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9-]{2,63}\.?$/i;
 const HOST = /^(@|\*|(\*\.)?[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*)$/i;
-const isIPv4 = (v) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v) && v.split('.').every((n) => Number(n) <= 255 && String(Number(n)) === n);
-const isIPv6 = (v) => v.includes(':') && URL.canParse(`http://[${v}]/`);
-const isWebUrl = (v) => /^https?:\/\/[^\s]+$/i.test(v) && URL.canParse(v);
+const isIPv4 = (v: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v) && v.split('.').every((n) => Number(n) <= 255 && String(Number(n)) === n);
+const isIPv6 = (v: string) => v.includes(':') && URL.canParse(`http://[${v}]/`);
+const isWebUrl = (v: string) => /^https?:\/\/[^\s]+$/i.test(v) && URL.canParse(v);
 
-function valueProblem({ type, value }) {
+function valueProblem({ type, value }: Rec) {
 	if (!value) return 'Enter a value.';
 	switch (type) {
 		case 'A':
@@ -100,17 +115,18 @@ function valueProblem({ type, value }) {
 }
 
 // Namecheap drops these without an error when the mail setting doesn't match.
-export const mailModeFor = { MX: ['MX'], MXE: ['MXE', 'MX'] };
+export const mailModeFor: Record<string, [string, ...string[]]> = { MX: ['MX'], MXE: ['MXE', 'MX'] };
 
 // Returns { error, warning, needsMode } for one row. Untouched rows are never
 // blamed for their format: Namecheap already accepted them.
-export function checkRow(row, rows, mode) {
+export function checkRow(row: Row, rows: Row[], mode: string): Check {
 	const status = rowStatus(row);
 	if (status === 'deleted') return {};
 	const { rec } = row;
 
-	if (mailModeFor[rec.type] && !mailModeFor[rec.type].includes(mode)) {
-		const need = mailModeFor[rec.type][0];
+	const modes = mailModeFor[rec.type];
+	if (modes && !modes.includes(mode)) {
+		const need = modes[0];
 		return { needsMode: need, error: `Needs Mail set to ${mailLabel(need)}.` };
 	}
 	if (rec.type === 'MXE' && mode === 'MX') return { warning: 'Kept but not served while Mail is set to Custom MX.' };
@@ -133,22 +149,25 @@ export function checkRow(row, rows, mode) {
 	return {};
 }
 
-export function changes(rows, mode, baseMode) {
-	const out = [];
+export function changes(rows: Row[], mode: string, baseMode: string) {
+	const out: Change[] = [];
 	if (mode !== baseMode) out.push({ kind: 'mail', before: baseMode, after: mode });
 	for (const row of rows) {
+		if (!row.orig) {
+			out.push({ kind: 'add', after: row.rec });
+			continue;
+		}
 		const status = rowStatus(row);
-		if (status === 'new') out.push({ kind: 'add', after: row.rec });
 		if (status === 'edited') out.push({ kind: 'edit', before: row.orig, after: row.rec });
 		if (status === 'deleted') out.push({ kind: 'remove', before: row.orig });
 	}
 	return out;
 }
 
-export const finalRecords = (rows) => rows.filter((r) => !r.deleted).map((r) => r.rec);
+export const finalRecords = (rows: Row[]) => rows.filter((r) => !r.deleted).map((r) => r.rec);
 
-export function setHostsParams(domain, records, mode, baseMode) {
-	const params = { ...splitDomain(domain) };
+export function setHostsParams(domain: string, records: Rec[], mode: string, baseMode: string) {
+	const params: Record<string, string> = { ...splitDomain(domain) };
 	// Left out, Namecheap keeps the current mode. Sent only when it matters, so
 	// an unrelated edit can't disturb a mail preset.
 	if (mode !== baseMode || records.some((r) => mailModeFor[r.type])) params.EmailType = mode;
@@ -164,7 +183,7 @@ export function setHostsParams(domain, records, mode, baseMode) {
 }
 
 // Compares two record lists as multisets.
-export function compare(expected, actual) {
+export function compare(expected: Rec[], actual: Rec[]) {
 	const extra = [...actual];
 	const missing = expected.filter((r) => {
 		const i = extra.findIndex((x) => sameRecord(x, r));
@@ -175,50 +194,52 @@ export function compare(expected, actual) {
 	return { missing, extra };
 }
 
-export const sameZone = (a, b) => {
+export const sameZone = (a: Hosts, b: Hosts) => {
 	const { missing, extra } = compare(a.records, b.records);
 	return a.mode === b.mode && !missing.length && !extra.length;
 };
 
-const hostOrder = (h) => (h === '@' ? '0' : h.startsWith('*') ? `1${h}` : `2${h}`);
-export const sortRecords = (records) =>
+const hostOrder = (h: string) => (h === '@' ? '0' : h.startsWith('*') ? `1${h}` : `2${h}`);
+export const sortRecords = (records: Rec[]) =>
 	[...records].sort((a, b) => hostOrder(a.host).localeCompare(hostOrder(b.host)) || a.type.localeCompare(b.type) || a.pref - b.pref);
 
-export const rowsFrom = (records) => sortRecords(records).map((r) => ({ rec: { ...r }, orig: r, deleted: false }));
+export const rowsFrom = (records: Rec[]) => sortRecords(records).map((r) => makeRow(r, r));
 
 // Carries unsaved edits over to a newer copy of the zone.
-export function rebase(rows, records) {
+export function rebase(rows: Row[], records: Rec[]) {
 	const next = rowsFrom(records);
-	const taken = new Set();
-	const added = [];
+	const taken = new Set<Row>();
+	const added: Row[] = [];
 	for (const row of rows) {
 		const status = rowStatus(row);
 		if (status === 'same') continue;
-		const home = row.orig && next.find((r) => !taken.has(r) && sameRecord(r.orig, row.orig));
+		const { orig } = row;
+		const home = orig && next.find((r) => r.orig && !taken.has(r) && sameRecord(r.orig, orig));
 		if (home) {
 			taken.add(home);
 			home.rec = { ...row.rec };
 			home.deleted = row.deleted;
+			home.id = row.id;
 		} else if (status !== 'deleted') {
-			added.push({ rec: { ...row.rec }, orig: null, deleted: false });
+			added.push({ ...row, orig: null });
 		}
 	}
 	return [...added, ...next];
 }
 
 // Turns the current zone into unsaved edits that lead to `target`.
-export function rowsToward(records, target) {
+export function rowsToward(records: Rec[], target: Rec[]) {
 	const rows = rowsFrom(records);
 	const { missing, extra } = compare(target, records);
-	const added = [];
 	for (const row of rows) {
-		const i = extra.findIndex((r) => sameRecord(r, row.orig));
+		const { rec } = row; // untouched so far, so the same as orig
+		const i = extra.findIndex((r) => sameRecord(r, rec));
 		if (i < 0) continue;
 		extra.splice(i, 1);
-		const swap = missing.findIndex((r) => r.host === row.orig.host && r.type === row.orig.type);
-		if (swap >= 0) row.rec = { ...missing.splice(swap, 1)[0] };
+		const swap = missing.findIndex((r) => r.host === rec.host && r.type === rec.type);
+		const [match] = swap < 0 ? [] : missing.splice(swap, 1);
+		if (match) row.rec = { ...match };
 		else row.deleted = true;
 	}
-	for (const r of missing) added.push({ rec: { ...r }, orig: null, deleted: false });
-	return [...added, ...rows];
+	return [...missing.map((r) => makeRow(r)), ...rows];
 }
