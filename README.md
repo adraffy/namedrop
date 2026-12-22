@@ -93,7 +93,7 @@ Namecheap also has no way to change one record: every save replaces the whole zo
 bun install
 bun run try         # run your checkout on the fake account
 bun test
-bun run check       # Biome: lint and formatting (bun run fix applies fixes)
+bun run check       # Biome and TypeScript (bun run fix applies Biome's fixes)
 ```
 
 ## License
